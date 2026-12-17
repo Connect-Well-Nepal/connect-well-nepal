@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:connect_well_nepal/models/place_model.dart';
 import 'package:connect_well_nepal/services/osm_places_service.dart';
@@ -7,11 +8,8 @@ import 'package:connect_well_nepal/utils/colors.dart';
 /// AllHealthcareScreen - Shows all nearby healthcare facilities
 class AllHealthcareScreen extends StatefulWidget {
   final List<PlaceModel> initialPlaces;
-  
-  const AllHealthcareScreen({
-    super.key,
-    required this.initialPlaces,
-  });
+
+  const AllHealthcareScreen({super.key, required this.initialPlaces});
 
   @override
   State<AllHealthcareScreen> createState() => _AllHealthcareScreenState();
@@ -20,7 +18,7 @@ class AllHealthcareScreen extends StatefulWidget {
 class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
   final OSMPlacesService _placesService = OSMPlacesService();
   final LocationService _locationService = LocationService();
-  
+
   List<PlaceModel> _places = [];
   bool _isLoading = false;
   String _selectedFilter = 'All';
@@ -34,17 +32,28 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
     _loadMorePlaces();
   }
 
+  Future<void> _launch(Uri target) async {
+    try {
+      if (await launchUrl(target)) return;
+    } catch (_) {}
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No app available to open this link.')),
+      );
+    }
+  }
+
   Future<void> _loadMorePlaces() async {
     if (_isLoading) return; // Prevent multiple simultaneous loads
-    
+
     setState(() => _isLoading = true);
-    
+
     try {
       final places = await _placesService.getNearbyHealthcare(
         radiusMeters: _radiusKm * 1000,
         forceRefresh: true,
       );
-      
+
       if (mounted) {
         setState(() {
           _places = places;
@@ -55,11 +64,13 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
       debugPrint('Error loading healthcare places: $e');
       if (mounted) {
         setState(() => _isLoading = false);
-        
+
         // Show error message to user
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to load healthcare facilities: ${e.toString()}'),
+            content: Text(
+              'Failed to load healthcare facilities: ${e.toString()}',
+            ),
             backgroundColor: AppColors.secondaryCrimsonRed,
             action: SnackBarAction(
               label: 'Retry',
@@ -75,15 +86,17 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
   List<PlaceModel> get _filteredPlaces {
     return _places.where((place) {
       // Filter by type
-      final matchesFilter = _selectedFilter == 'All' ||
+      final matchesFilter =
+          _selectedFilter == 'All' ||
           (_selectedFilter == 'Hospitals' && place.isHospital) ||
           (_selectedFilter == 'Clinics' && !place.isHospital);
-      
+
       // Filter by search
-      final matchesSearch = _searchQuery.isEmpty ||
+      final matchesSearch =
+          _searchQuery.isEmpty ||
           place.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           place.address.toLowerCase().contains(_searchQuery.toLowerCase());
-      
+
       return matchesFilter && matchesSearch;
     }).toList();
   }
@@ -117,7 +130,9 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
                 hintText: 'Search hospitals, clinics...',
-                hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+                hintStyle: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.6),
+                ),
                 prefixIcon: const Icon(Icons.search, color: Colors.white70),
                 filled: true,
                 fillColor: Colors.white.withValues(alpha: 0.15),
@@ -150,13 +165,17 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                             onSelected: (selected) {
                               setState(() => _selectedFilter = filter);
                             },
-                            selectedColor: AppColors.primaryNavyBlue.withValues(alpha: 0.2),
+                            selectedColor: AppColors.primaryNavyBlue.withValues(
+                              alpha: 0.2,
+                            ),
                             checkmarkColor: AppColors.primaryNavyBlue,
                             labelStyle: TextStyle(
-                              color: isSelected 
-                                  ? AppColors.primaryNavyBlue 
+                              color: isSelected
+                                  ? AppColors.primaryNavyBlue
                                   : (isDark ? Colors.white70 : Colors.black87),
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
                             ),
                           ),
                         );
@@ -164,7 +183,7 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                     ),
                   ),
                 ),
-                
+
                 // Radius selector
                 PopupMenuButton<int>(
                   initialValue: _radiusKm,
@@ -179,24 +198,43 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                     const PopupMenuItem(value: 20, child: Text('20 km')),
                   ],
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
-                      border: Border.all(color: isDark ? Colors.white24 : Colors.grey[300]!),
+                      border: Border.all(
+                        color: isDark ? Colors.white24 : Colors.grey[300]!,
+                      ),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.near_me, size: 16, color: isDark ? Colors.white70 : AppColors.textSecondary),
+                        Icon(
+                          Icons.near_me,
+                          size: 16,
+                          color: isDark
+                              ? Colors.white70
+                              : AppColors.textSecondary,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           '$_radiusKm km',
                           style: TextStyle(
                             fontSize: 13,
-                            color: isDark ? Colors.white70 : AppColors.textSecondary,
+                            color: isDark
+                                ? Colors.white70
+                                : AppColors.textSecondary,
                           ),
                         ),
-                        Icon(Icons.arrow_drop_down, size: 18, color: isDark ? Colors.white70 : AppColors.textSecondary),
+                        Icon(
+                          Icons.arrow_drop_down,
+                          size: 18,
+                          color: isDark
+                              ? Colors.white70
+                              : AppColors.textSecondary,
+                        ),
                       ],
                     ),
                   ),
@@ -211,7 +249,11 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  Icon(Icons.location_on, size: 14, color: AppColors.successGreen),
+                  Icon(
+                    Icons.location_on,
+                    size: 14,
+                    color: AppColors.successGreen,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     'Showing ${_filteredPlaces.length} places within $_radiusKm km',
@@ -231,44 +273,48 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _filteredPlaces.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.local_hospital_outlined,
-                              size: 64,
-                              color: isDark ? Colors.white38 : AppColors.textSecondary,
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'No healthcare facilities found',
-                              style: TextStyle(
-                                fontSize: 16,
-                                color: isDark ? Colors.white54 : AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            TextButton.icon(
-                              onPressed: () {
-                                setState(() {
-                                  _radiusKm = 20;
-                                });
-                                _loadMorePlaces();
-                              },
-                              icon: const Icon(Icons.search),
-                              label: const Text('Search wider area'),
-                            ),
-                          ],
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.local_hospital_outlined,
+                          size: 64,
+                          color: isDark
+                              ? Colors.white38
+                              : AppColors.textSecondary,
                         ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: _filteredPlaces.length,
-                        itemBuilder: (context, index) {
-                          return _buildPlaceCard(_filteredPlaces[index], isDark);
-                        },
-                      ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'No healthcare facilities found',
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: isDark
+                                ? Colors.white54
+                                : AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              _radiusKm = 20;
+                            });
+                            _loadMorePlaces();
+                          },
+                          icon: const Icon(Icons.search),
+                          label: const Text('Search wider area'),
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: _filteredPlaces.length,
+                    itemBuilder: (context, index) {
+                      return _buildPlaceCard(_filteredPlaces[index], isDark);
+                    },
+                  ),
           ),
         ],
       ),
@@ -320,18 +366,25 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : AppColors.textPrimary,
+                              color: isDark
+                                  ? Colors.white
+                                  : AppColors.textPrimary,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: isHospital
                                 ? Colors.red.withValues(alpha: 0.1)
-                                : AppColors.primaryNavyBlue.withValues(alpha: 0.1),
+                                : AppColors.primaryNavyBlue.withValues(
+                                    alpha: 0.1,
+                                  ),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -339,7 +392,9 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: isHospital ? Colors.red : AppColors.primaryNavyBlue,
+                              color: isHospital
+                                  ? Colors.red
+                                  : AppColors.primaryNavyBlue,
                             ),
                           ),
                         ),
@@ -351,7 +406,9 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                         Icon(
                           Icons.location_on_outlined,
                           size: 14,
-                          color: isDark ? Colors.white54 : AppColors.textSecondary,
+                          color: isDark
+                              ? Colors.white54
+                              : AppColors.textSecondary,
                         ),
                         const SizedBox(width: 4),
                         Expanded(
@@ -359,7 +416,9 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                             place.address,
                             style: TextStyle(
                               fontSize: 12,
-                              color: isDark ? Colors.white54 : AppColors.textSecondary,
+                              color: isDark
+                                  ? Colors.white54
+                                  : AppColors.textSecondary,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -379,21 +438,26 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
-                              color: isDark ? Colors.white70 : AppColors.textPrimary,
+                              color: isDark
+                                  ? Colors.white70
+                                  : AppColors.textPrimary,
                             ),
                           ),
-                          if (place.totalRatings != null && place.totalRatings! > 0) ...[
+                          if (place.totalRatings != null &&
+                              place.totalRatings! > 0) ...[
                             Text(
                               ' (${place.totalRatings})',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: isDark ? Colors.white38 : AppColors.textSecondary,
+                                color: isDark
+                                    ? Colors.white38
+                                    : AppColors.textSecondary,
                               ),
                             ),
                           ],
                           const SizedBox(width: 16),
                         ],
-                        
+
                         // Distance
                         Icon(
                           Icons.directions_walk,
@@ -409,12 +473,15 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                             color: AppColors.successGreen,
                           ),
                         ),
-                        
+
                         const Spacer(),
-                        
+
                         // Open status
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: place.isOpen
                                 ? AppColors.successGreen.withValues(alpha: 0.1)
@@ -422,11 +489,13 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            place.isOpen ? 'Open' : 'Closed',
+                            place.isOpen ? '24/7' : 'Hours unknown',
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: place.isOpen ? AppColors.successGreen : Colors.red,
+                              color: place.isOpen
+                                  ? AppColors.successGreen
+                                  : Colors.grey,
                             ),
                           ),
                         ),
@@ -455,7 +524,7 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
 
   void _showPlaceDetails(PlaceModel place) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -486,7 +555,7 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  
+
                   // Header
                   Row(
                     children: [
@@ -496,12 +565,18 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                         decoration: BoxDecoration(
                           color: place.isHospital
                               ? Colors.red.withValues(alpha: 0.1)
-                              : AppColors.primaryNavyBlue.withValues(alpha: 0.1),
+                              : AppColors.primaryNavyBlue.withValues(
+                                  alpha: 0.1,
+                                ),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Icon(
-                          place.isHospital ? Icons.local_hospital : Icons.medical_services,
-                          color: place.isHospital ? Colors.red : AppColors.primaryNavyBlue,
+                          place.isHospital
+                              ? Icons.local_hospital
+                              : Icons.medical_services,
+                          color: place.isHospital
+                              ? Colors.red
+                              : AppColors.primaryNavyBlue,
                           size: 32,
                         ),
                       ),
@@ -515,16 +590,23 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : AppColors.textPrimary,
+                                color: isDark
+                                    ? Colors.white
+                                    : AppColors.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: place.isHospital
                                     ? Colors.red.withValues(alpha: 0.1)
-                                    : AppColors.primaryNavyBlue.withValues(alpha: 0.1),
+                                    : AppColors.primaryNavyBlue.withValues(
+                                        alpha: 0.1,
+                                      ),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -532,7 +614,9 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: place.isHospital ? Colors.red : AppColors.primaryNavyBlue,
+                                  color: place.isHospital
+                                      ? Colors.red
+                                      : AppColors.primaryNavyBlue,
                                 ),
                               ),
                             ),
@@ -541,9 +625,9 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                       ),
                     ],
                   ),
-                  
+
                   const SizedBox(height: 24),
-                  
+
                   // Info cards
                   Row(
                     children: [
@@ -559,7 +643,9 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                       Expanded(
                         child: _buildInfoCard(
                           'Rating',
-                          place.rating != null ? '${place.rating!.toStringAsFixed(1)}★' : 'N/A',
+                          place.rating != null
+                              ? '${place.rating!.toStringAsFixed(1)}★'
+                              : 'N/A',
                           Icons.star,
                           Colors.amber,
                         ),
@@ -568,16 +654,16 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                       Expanded(
                         child: _buildInfoCard(
                           'Status',
-                          place.isOpen ? 'Open' : 'Closed',
+                          place.isOpen ? '24/7' : 'Hours unknown',
                           Icons.access_time,
-                          place.isOpen ? AppColors.successGreen : Colors.red,
+                          place.isOpen ? AppColors.successGreen : Colors.grey,
                         ),
                       ),
                     ],
                   ),
-                  
+
                   const SizedBox(height: 24),
-                  
+
                   // Address
                   Text(
                     'Address',
@@ -590,33 +676,40 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Icon(Icons.location_on, color: AppColors.primaryNavyBlue, size: 20),
+                      Icon(
+                        Icons.location_on,
+                        color: AppColors.primaryNavyBlue,
+                        size: 20,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           place.address,
                           style: TextStyle(
                             fontSize: 16,
-                            color: isDark ? Colors.white : AppColors.textPrimary,
+                            color: isDark
+                                ? Colors.white
+                                : AppColors.textPrimary,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  
+
                   const SizedBox(height: 32),
-                  
+
                   // Action buttons
                   Row(
                     children: [
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Opening directions to ${place.name}...')),
-                            );
-                          },
+                          onPressed: () => _launch(
+                            Uri.https('www.google.com', '/maps/dir/', {
+                              'api': '1',
+                              'destination':
+                                  '${place.latitude},${place.longitude}',
+                            }),
+                          ),
                           icon: const Icon(Icons.directions),
                           label: const Text('Directions'),
                           style: OutlinedButton.styleFrom(
@@ -630,12 +723,17 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Calling ${place.name}...')),
-                            );
-                          },
+                          onPressed: place.phone == null
+                              ? null
+                              : () => _launch(
+                                  Uri(
+                                    scheme: 'tel',
+                                    path: place.phone!
+                                        .split(';')
+                                        .first
+                                        .replaceAll(RegExp(r'[^+0-9]'), ''),
+                                  ),
+                                ),
                           icon: const Icon(Icons.phone),
                           label: const Text('Call'),
                           style: ElevatedButton.styleFrom(
@@ -659,7 +757,12 @@ class _AllHealthcareScreenState extends State<AllHealthcareScreen> {
     );
   }
 
-  Widget _buildInfoCard(String label, String value, IconData icon, Color color) {
+  Widget _buildInfoCard(
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),

@@ -9,6 +9,7 @@ class PlaceModel {
   final String placeId;
   final String name;
   final String address;
+  final String? phone;
   final double latitude;
   final double longitude;
   final double? rating;
@@ -23,6 +24,7 @@ class PlaceModel {
     required this.placeId,
     required this.name,
     required this.address,
+    this.phone,
     required this.latitude,
     required this.longitude,
     this.rating,
@@ -115,4 +117,3 @@ class PlaceModel {
     return '$rating (${totalRatings ?? 0} reviews)';
   }
 }
-

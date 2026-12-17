@@ -1,3 +1,5 @@
+> **Web and Android release candidate** — Follow [the current setup and release checklist](AGORA_PRODUCTION_SETUP.md). The original project notes below describe an earlier prototype.
+
 # 🇳🇵 Connect Well Nepal
 
 <div align="center">

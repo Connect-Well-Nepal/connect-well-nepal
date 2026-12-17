@@ -1,3 +1,5 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import '../services/visits.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:connect_well_nepal/providers/app_provider.dart';
@@ -22,15 +24,9 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  @override
-  void initState() {
-    super.initState();
-    // Refresh user data when settings screen opens to get latest admin status
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AppProvider>().refreshUser();
-    });
-  }
-
+  late final admin = FirebaseAuth.instance.currentUser!.getIdTokenResult().then(
+    (token) => token.claims?['admin'] == true,
+  );
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -63,58 +59,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     value: appProvider.isDarkMode,
                     onChanged: (value) {
                       appProvider.toggleTheme();
-                    },
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 24),
-
-              // Notifications Section
-              _buildSectionHeader(context, 'Notifications'),
-              _buildSettingsCard(
-                context,
-                children: [
-                  _buildSwitchTile(
-                    context,
-                    icon: Icons.notifications_active,
-                    iconColor: Colors.orange,
-                    title: 'Push Notifications',
-                    subtitle: 'Receive appointment reminders',
-                    value: appProvider.notificationsEnabled,
-                    onChanged: (value) {
-                      appProvider.toggleNotifications();
-                    },
-                  ),
-                  const Divider(height: 1),
-                  _buildListTile(
-                    context,
-                    icon: Icons.schedule,
-                    iconColor: Colors.teal,
-                    title: 'Reminder Time',
-                    subtitle: '30 minutes before',
-                    onTap: () {
-                      _showReminderTimePicker(context);
-                    },
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 24),
-
-              // Language & Region
-              _buildSectionHeader(context, 'Language & Region'),
-              _buildSettingsCard(
-                context,
-                children: [
-                  _buildListTile(
-                    context,
-                    icon: Icons.language,
-                    iconColor: Colors.blue,
-                    title: 'Language',
-                    subtitle: appProvider.language,
-                    onTap: () {
-                      _showLanguagePicker(context, appProvider);
                     },
                   ),
                 ],
@@ -161,75 +105,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
               const SizedBox(height: 24),
 
-              // Admin Section (only for admins)
-              if (appProvider.currentUser?.isAdmin == true) ...[
-                _buildSectionHeader(context, 'Admin'),
-                _buildSettingsCard(
-                  context,
-                  children: [
-                    _buildListTile(
+              FutureBuilder<bool>(
+                future: admin,
+                builder: (context, s) {
+                  if (s.data != true) return const SizedBox.shrink();
+                  return ListTile(
+                    title: const Text('Review clinician registrations'),
+                    leading: const Icon(Icons.verified_user_outlined),
+                    onTap: () => Navigator.push(
                       context,
-                      icon: Icons.verified_user,
-                      iconColor: AppColors.successGreen,
-                      title: 'Verify Doctors',
-                      subtitle: 'Review and verify doctor registrations',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const AdminVerificationScreen(),
-                          ),
-                        );
-                      },
+                      MaterialPageRoute(
+                        builder: (_) => const AdminVerificationScreen(),
+                      ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-              ],
-
-              // About Section
-              _buildSectionHeader(context, 'About'),
-              _buildSettingsCard(
-                context,
-                children: [
-                  _buildListTile(
-                    context,
-                    icon: Icons.info,
-                    iconColor: AppColors.primaryNavyBlue,
-                    title: 'About Connect Well Nepal',
-                    onTap: () {
-                      _showAboutDialog(context);
-                    },
-                  ),
-                  const Divider(height: 1),
-                  _buildListTile(
-                    context,
-                    icon: Icons.star,
-                    iconColor: Colors.amber,
-                    title: 'Rate Us',
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Opening app store...'),
-                        ),
-                      );
-                    },
-                  ),
-                  const Divider(height: 1),
-                  _buildListTile(
-                    context,
-                    icon: Icons.help,
-                    iconColor: Colors.cyan,
-                    title: 'Help & Support',
-                    onTap: () {
-                      _showHelpSupport(context);
-                    },
-                  ),
-                ],
+                  );
+                },
               ),
-
-              const SizedBox(height: 24),
-
               // Account Actions
               _buildSectionHeader(context, 'Account'),
               _buildSettingsCard(
@@ -251,7 +142,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       context,
                       icon: Icons.delete_forever,
                       iconColor: Colors.red,
-                      title: 'Delete Account',
+                      title: 'Request account deletion',
                       titleColor: Colors.red,
                       onTap: () {
                         _showDeleteAccountConfirmation(context);
@@ -308,8 +199,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildSettingsCard(BuildContext context,
-      {required List<Widget> children}) {
+  Widget _buildSettingsCard(
+    BuildContext context, {
+    required List<Widget> children,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
@@ -325,9 +218,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ],
       ),
-      child: Column(
-        children: children,
-      ),
+      child: Column(children: children),
     );
   }
 
@@ -413,77 +304,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _showReminderTimePicker(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Reminder Time',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 16),
-              ...['15 minutes before', '30 minutes before', '1 hour before', '1 day before']
-                  .map((time) => ListTile(
-                        title: Text(time),
-                        onTap: () {
-                          Navigator.pop(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Reminder set to $time')),
-                          );
-                        },
-                      )),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  void _showLanguagePicker(BuildContext context, AppProvider appProvider) {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Select Language',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 16),
-              ...['English', 'नेपाली (Nepali)'].map((lang) => ListTile(
-                    title: Text(lang),
-                    trailing: appProvider.language == lang.split(' ').first
-                        ? const Icon(Icons.check,
-                            color: AppColors.secondaryCrimsonRed)
-                        : null,
-                    onTap: () {
-                      appProvider.setLanguage(lang.split(' ').first);
-                      Navigator.pop(context);
-                    },
-                  )),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   void _showChangePasswordDialog(BuildContext context) {
     final currentPasswordController = TextEditingController();
     final newPasswordController = TextEditingController();
@@ -503,10 +323,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           title: Row(
             children: [
-              Icon(
-                Icons.lock_outline,
-                color: AppColors.secondaryCrimsonRed,
-              ),
+              Icon(Icons.lock_outline, color: AppColors.secondaryCrimsonRed),
               const SizedBox(width: 12),
               const Text('Change Password'),
             ],
@@ -525,7 +342,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     prefixIcon: const Icon(Icons.lock),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        obscureCurrent ? Icons.visibility : Icons.visibility_off,
+                        obscureCurrent
+                            ? Icons.visibility
+                            : Icons.visibility_off,
                       ),
                       onPressed: () {
                         setState(() {
@@ -613,7 +432,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        obscureConfirm ? Icons.visibility : Icons.visibility_off,
+                        obscureConfirm
+                            ? Icons.visibility
+                            : Icons.visibility_off,
                       ),
                       onPressed: () {
                         setState(() {
@@ -651,9 +472,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: isChanging
-                  ? null
-                  : () => Navigator.pop(context),
+              onPressed: isChanging ? null : () => Navigator.pop(context),
               child: Text(
                 'Cancel',
                 style: TextStyle(
@@ -665,9 +484,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onPressed: isChanging
                   ? null
                   : () async {
-                      final currentPassword = currentPasswordController.text.trim();
+                      final currentPassword = currentPasswordController.text
+                          .trim();
                       final newPassword = newPasswordController.text.trim();
-                      final confirmPassword = confirmPasswordController.text.trim();
+                      final confirmPassword = confirmPasswordController.text
+                          .trim();
 
                       // Validation
                       if (currentPassword.isEmpty) {
@@ -693,7 +514,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       if (newPassword.length < 6) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Password must be at least 6 characters long'),
+                            content: Text(
+                              'Password must be at least 6 characters long',
+                            ),
                             backgroundColor: AppColors.secondaryCrimsonRed,
                           ),
                         );
@@ -713,7 +536,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       if (currentPassword == newPassword) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('New password must be different from current password'),
+                            content: Text(
+                              'New password must be different from current password',
+                            ),
                             backgroundColor: AppColors.secondaryCrimsonRed,
                           ),
                         );
@@ -742,7 +567,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           );
                         } else {
-                          final errorMsg = appProvider.lastError ??
+                          final errorMsg =
+                              appProvider.lastError ??
                               'Failed to change password. Please try again.';
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
@@ -825,109 +651,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _showAboutDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.asset(
-                  'assets/logos/logo_icon.png',
-                  height: 80,
-                  width: 80,
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Connect Well Nepal',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Version 1.0.0',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Connecting Nepalis to quality healthcare services. Our mission is to make healthcare accessible to everyone in Nepal.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showHelpSupport(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Help & Support',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 24),
-              ListTile(
-                leading: const Icon(Icons.email, color: AppColors.primaryNavyBlue),
-                title: const Text('Email Support'),
-                subtitle: const Text('support@connectwellnepal.com'),
-                onTap: () {
-                  Navigator.pop(context);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.phone, color: AppColors.successGreen),
-                title: const Text('Phone Support'),
-                subtitle: const Text('+977-1-XXXXXXX'),
-                onTap: () {
-                  Navigator.pop(context);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.chat, color: Colors.orange),
-                title: const Text('Live Chat'),
-                subtitle: const Text('Available 9 AM - 6 PM'),
-                onTap: () {
-                  Navigator.pop(context);
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   void _showLogoutConfirmation(BuildContext context, AppProvider appProvider) {
     // Capture navigator before showing dialog
     final navigator = Navigator.of(context);
-    
+
     showDialog(
       context: context,
       builder: (dialogContext) {
@@ -962,35 +689,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _showDeleteAccountConfirmation(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Delete Account'),
-          content: const Text(
-            'Are you sure you want to delete your account? This action cannot be undone.',
+      builder: (dialog) => AlertDialog(
+        title: const Text('Request account deletion?'),
+        content: const Text(
+          'This sends a request for review. Your account remains active until the request has been processed.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancel'),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Account deletion request submitted.'),
-                  ),
+          FilledButton(
+            onPressed: () async {
+              Navigator.pop(dialog);
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await Visits.request('requestDeletion');
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('Deletion request submitted.')),
                 );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-              ),
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
+              } on VisitFailure catch (e) {
+                messenger.showSnackBar(SnackBar(content: Text(e.message)));
+              }
+            },
+            child: const Text('Send request'),
+          ),
+        ],
+      ),
     );
   }
 }
-

@@ -18,7 +18,9 @@ class AuthService {
   AuthService._internal();
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final GoogleSignIn _googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
+  late final GoogleSignIn _googleSignIn = GoogleSignIn(
+    scopes: ['email', 'profile'],
+  );
   final DatabaseService _dbService = DatabaseService();
 
   // Current Firebase user
@@ -56,14 +58,11 @@ class AuthService {
       // Update display name
       await credential.user!.updateDisplayName(name);
 
-      // Send email verification
-      await credential.user!.sendEmailVerification();
-
       // Create user model
       final userModel = UserModel(
         id: credential.user!.uid,
         name: name,
-        email: email,
+        email: credential.user!.email ?? email,
         phone: phone,
         role: role,
         isEmailVerified: false,
@@ -74,15 +73,12 @@ class AuthService {
         hospitalAffiliation: hospitalAffiliation,
       );
 
-      // Save user to Firestore (with error handling)
+      await _dbService.createUser(userModel);
       try {
-        await _dbService.createUser(userModel);
-        debugPrint('✅ User saved to Firestore successfully');
-      } catch (e) {
-        debugPrint('⚠️ Failed to save user to Firestore: $e');
-        // Still return success - user is created in Auth, Firestore can be synced later
+        await credential.user!.sendEmailVerification();
+      } on FirebaseAuthException {
+        // The verification view provides a retry without recreating the account.
       }
-
       return AuthResult.success(userModel);
     } on FirebaseAuthException catch (e) {
       return AuthResult.failure(_getErrorMessage(e.code));
@@ -107,43 +103,9 @@ class AuthService {
         return AuthResult.failure('Sign in failed');
       }
 
-      // Fetch user data from Firestore (with timeout for faster response)
-      UserModel? userModel;
-      try {
-        userModel = await _dbService
-            .getUser(credential.user!.uid)
-            .timeout(const Duration(seconds: 3));
-      } catch (e) {
-        debugPrint('⚠️ Firestore fetch timeout or error: $e');
-        // Continue with basic user model
-      }
-
-      if (userModel != null) {
-        // Update email verification status asynchronously (don't wait)
-        if (credential.user!.emailVerified && !userModel.isEmailVerified) {
-          _dbService
-              .updateUser(credential.user!.uid, {'isEmailVerified': true})
-              .catchError(
-                (e) => debugPrint('Failed to update verification status: $e'),
-              );
-        }
-        return AuthResult.success(userModel);
-      } else {
-        // User exists in Auth but not in Firestore (create basic profile)
-        final newUser = UserModel(
-          id: credential.user!.uid,
-          name: credential.user!.displayName ?? 'User',
-          email: email,
-          isEmailVerified: credential.user!.emailVerified,
-        );
-        // Create user asynchronously (don't wait)
-        _dbService
-            .createUser(newUser)
-            .catchError(
-              (e) => debugPrint('Failed to create user in Firestore: $e'),
-            );
-        return AuthResult.success(newUser);
-      }
+      final profile = await _dbService.getUser(credential.user!.uid);
+      if (profile == null) return AuthResult.failure('Cannot load profile.');
+      return AuthResult.success(profile);
     } on FirebaseAuthException catch (e) {
       return AuthResult.failure(_getErrorMessage(e.code));
     } catch (e) {
@@ -155,6 +117,17 @@ class AuthService {
   /// Sign in with Google
   Future<AuthResult> signInWithGoogle() async {
     try {
+      if (kIsWeb) {
+        final user = (await _auth.signInWithPopup(GoogleAuthProvider())).user!;
+        final existing = await _dbService.getUser(user.uid);
+        if (existing != null) return AuthResult.success(existing);
+        return AuthResult.needsRoleSelection(
+          email: user.email!,
+          name: user.displayName ?? 'User',
+          photoUrl: user.photoURL,
+          uid: user.uid,
+        );
+      }
       // Trigger Google Sign-In flow
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
 
@@ -380,8 +353,8 @@ class AuthService {
   /// Sign out
   Future<void> signOut() async {
     try {
-      await _googleSignIn.signOut();
       await _auth.signOut();
+      if (!kIsWeb) await _googleSignIn.signOut();
     } catch (e) {
       debugPrint('Sign out error: $e');
     }
