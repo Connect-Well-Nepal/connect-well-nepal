@@ -1,245 +1,81 @@
-# Agora Video Call - Production Setup Guide
+# Connect Well Nepal release checklist
 
-## Overview
+This branch targets Flutter web and Android. The repository has no native iOS project. Treat older setup notes and feature checklists as historical. Do not put an Agora certificate or token in Flutter, HTML, a build argument or Git.
 
-This guide explains how to set up Agora video calls for production use with proper token authentication.
+## Before connecting an existing project
 
-## Current Status
+1. Rotate the previously committed Agora certificate and invalidate old access. Enable certificate authentication. Check the vendor console for unexpected use. Removing a file from the branch leaves it in Git history.
+2. Start with an isolated Firebase staging project. Enable email/password and Google authentication, Firestore, Storage, Functions, Secret Manager and Hosting. Use the same project for the clients and backend. Add the staging domain in Firebase Auth. Register the Android package from the Gradle file with the correct signing fingerprints and place its Firebase configuration at `android/app/google-services.json`. Confirm the actual bucket name.
+3. Back up the database and storage. Audit historical admin flags, verified clinicians, appointment participants, old conversations and shared download links. The old rules allowed self-verification and overly broad reads. Remove invalid verifications and investigate potential prior access before importing any data. The new rules use the Firebase Auth custom claim `admin: true` for the reviewer. Set it only from a trusted admin environment and sign in again. An administrator must review each applicant's license before approval. Existing verified clinicians should confirm their hours. No published days means no bookings.
+4. Review the privacy and terms text, medical content, support contacts, account deletion process, clinical escalation, consent, vendor agreements, retention and data residency with the organization. An operator needs to monitor the private Firestore deletionRequests collection. The app queues requests. It does not erase medical records automatically. Clinic fees are informational. No payment processor, prescription service or automated diagnosis is connected.
+5. Install Flutter 3.38.5, the Android SDK, JDK 17, Node 22 and Firebase CLI. Set `PROJECT` to the staging project ID. Review costs, set budgets and add abuse monitoring before opening access.
 
-- **App ID**: `0f3b01a62b1e4644b1ae017327c3be69`
-- **Token Service**: `lib/services/agora_token_service.dart`
-- **Video Call Service**: `lib/services/video_call_service_mobile.dart`
+## Build and test
 
-## Production Requirements
+From the repository root run the following commands.
 
-### 1. Enable Token Authentication in Agora Console
-
-1. Go to [Agora Console](https://console.agora.io/)
-2. Select your project: **connectwellnepal**
-3. Navigate to: **Project Management** → **Edit** → **Security**
-4. **Enable Token Authentication** (required for production)
-5. Copy your **App Certificate** (you'll need this for backend)
-
-### 2. Set Up Backend Token Server
-
-**IMPORTANT**: Never expose your App Certificate in client code. Always generate tokens on your backend server.
-
-#### Option A: Node.js/Express Backend
-
-```bash
-npm install agora-access-token express
+```sh
+flutter pub get
+flutter analyze
+flutter test
+npm ci --prefix functions
+firebase emulators:exec --project demo-connect-well --only firestore "npm test --prefix functions"
 ```
 
-```javascript
-const express = require('express');
-const { RtcTokenBuilder, RtcRole } = require('agora-access-token');
+Integration tests use only the local emulator and synthetic records. Without FIRESTORE_EMULATOR_HOST the Node suite skips the database cases. For a local browser, run Auth, Firestore and Functions emulators with project demo-connect-well. Use dummy credentials in functions/.secret.local and functions/.env.local. The emulator cannot establish a real media session with dummy keys.
 
-const app = express();
-app.use(express.json());
-
-const APP_ID = '0f3b01a62b1e4644b1ae017327c3be69';
-const APP_CERTIFICATE = 'YOUR_APP_CERTIFICATE_FROM_CONSOLE';
-
-app.post('/agora/token', (req, res) => {
-  const { channelName, uid, role, expireTime } = req.body;
-  
-  const currentTimestamp = Math.floor(Date.now() / 1000);
-  const privilegeExpiredTs = currentTimestamp + (expireTime || 86400); // 24 hours
-  
-  const rtcRole = role === 2 ? RtcRole.SUBSCRIBER : RtcRole.PUBLISHER;
-  
-  const token = RtcTokenBuilder.buildTokenWithUid(
-    APP_ID,
-    APP_CERTIFICATE,
-    channelName,
-    uid || 0,
-    rtcRole,
-    privilegeExpiredTs
-  );
-  
-  res.json({ token });
-});
-
-app.listen(3000, () => {
-  console.log('Token server running on port 3000');
-});
+```sh
+firebase emulators:start --only auth,firestore,functions --project demo-connect-well
+# In another terminal
+flutter run -d chrome --dart-define=LOCAL_CLINIC=true --dart-define=FIREBASE_PROJECT_ID=demo-connect-well --dart-define=FIREBASE_API_KEY=demo-only --dart-define=VISITS_URL=http://127.0.0.1:5011/demo-connect-well/asia-south1/visits
 ```
 
-#### Option B: Python/Flask Backend
+## Staging rollout
 
-```bash
-pip install agora-token-builder flask
+Create functions/.env.PROJECT_ID (substitute the actual project ID) with AGORA_APP_ID set to the public ID of the rotated project. The certificate goes in Secret Manager only.
+
+```sh
+firebase functions:secrets:set AGORA_CERTIFICATE --project "$PROJECT"
+firebase deploy --only firestore,storage,functions:visits --project "$PROJECT"
 ```
 
-```python
-from flask import Flask, request, jsonify
-from agora_token_builder import RtcTokenBuilder
-import time
+Use a maintenance window for upgrades. Stop old writes before migration. Do not open bookings while existing reservations remain unresolved. Older visits without startMs appear in History. Use trusted application default credentials to check outstanding legacy records from the repository root.
 
-app = Flask(__name__)
-
-APP_ID = '0f3b01a62b1e4644b1ae017327c3be69'
-APP_CERTIFICATE = 'YOUR_APP_CERTIFICATE_FROM_CONSOLE'
-
-@app.route('/agora/token', methods=['POST'])
-def get_token():
-    data = request.json
-    channel_name = data['channelName']
-    uid = data.get('uid', 0)
-    expire_time = data.get('expireTime', 86400)  # 24 hours
-    
-    current_timestamp = int(time.time())
-    privilege_expired_ts = current_timestamp + expire_time
-    
-    token = RtcTokenBuilder.buildTokenWithUid(
-        APP_ID,
-        APP_CERTIFICATE,
-        channel_name,
-        uid,
-        RtcTokenBuilder.Role.Role_Publisher,
-        privilege_expired_ts
-    )
-    
-    return jsonify({'token': token})
-
-if __name__ == '__main__':
-    app.run(port=3000)
+```sh
+node functions/migrate.js "$PROJECT"
+# Only after reviewing the participants, time and status for this record
+node functions/migrate.js "$PROJECT" --apply "$REVIEWED_VISIT_ID"
 ```
 
-#### Option C: Firebase Cloud Functions
+The default run is read-only. Naive dates are interpreted as Nepal wall time. Confirm this assumption against the original appointment. Reconcile invalid records, mismatches and overlaps manually. Re-run until no future legacy appointments remain. Applying a visit reserves both calendars atomically. Review any record containing unexpected pre-existing startMs, room or calendar data separately.
 
-```javascript
-const functions = require('firebase-functions');
-const { RtcTokenBuilder, RtcRole } = require('agora-access-token');
+Set the following Flutter build values separately for web and Android using the matching Firebase app configuration. Keep these files outside the repository. Use the exact deployed HTTPS function URL.
 
-exports.generateAgoraToken = functions.https.onRequest(async (req, res) => {
-  // Enable CORS
-  res.set('Access-Control-Allow-Origin', '*');
-  
-  if (req.method !== 'POST') {
-    return res.status(405).send('Method Not Allowed');
-  }
-  
-  const { channelName, uid, role, expireTime } = req.body;
-  const APP_ID = '0f3b01a62b1e4644b1ae017327c3be69';
-  const APP_CERTIFICATE = functions.config().agora.certificate; // Store in Firebase config
-  
-  const currentTimestamp = Math.floor(Date.now() / 1000);
-  const privilegeExpiredTs = currentTimestamp + (expireTime || 86400);
-  
-  const rtcRole = role === 2 ? RtcRole.SUBSCRIBER : RtcRole.PUBLISHER;
-  
-  const token = RtcTokenBuilder.buildTokenWithUid(
-    APP_ID,
-    APP_CERTIFICATE,
-    channelName,
-    uid || 0,
-    rtcRole,
-    privilegeExpiredTs
-  );
-  
-  res.json({ token });
-});
+```json
+{
+  "FIREBASE_API_KEY": "client API key",
+  "FIREBASE_APP_ID": "platform app ID",
+  "FIREBASE_SENDER_ID": "sender ID",
+  "FIREBASE_PROJECT_ID": "project ID",
+  "FIREBASE_AUTH_DOMAIN": "project.firebaseapp.com",
+  "FIREBASE_BUCKET": "storage bucket",
+  "VISITS_URL": "https://asia-south1-PROJECT_ID.cloudfunctions.net/visits"
+}
 ```
 
-### 3. Update Flutter App Configuration
-
-Edit `lib/services/agora_token_service.dart`:
-
-```dart
-// Set your backend token server URL
-static const String? tokenServerUrl = "https://your-api.com/agora/token";
+```sh
+flutter build web --release --dart-define-from-file=../web.json
+firebase deploy --only hosting --project "$PROJECT"
+flutter build apk --debug --dart-define-from-file=../android.json
+# For distribution only after setting up the upload key
+flutter build appbundle --release --dart-define-from-file=../android.json
 ```
 
-### 4. Security Best Practices
+Set storeFile (absolute path), storePassword, keyAlias and keyPassword in the ignored android/key.properties file. Verify the bundle signature. Without this file a release is unsigned. Never distribute a debug build.
 
-1. **Never commit App Certificate to Git**
-   - Store in environment variables
-   - Use secure config management (Firebase Config, AWS Secrets Manager, etc.)
+## Acceptance checks on real devices
 
-2. **Add Authentication to Token Endpoint**
-   - Require user authentication before generating tokens
-   - Validate user permissions for specific channels
-
-3. **Implement Token Refresh**
-   - Tokens expire after 24 hours (configurable)
-   - Implement automatic token refresh before expiration
-   - Handle token expiration gracefully
-
-4. **Rate Limiting**
-   - Limit token generation requests per user
-   - Prevent abuse of token generation endpoint
-
-### 5. Testing in Production
-
-1. **Test Token Generation**
-   ```bash
-   curl -X POST https://your-api.com/agora/token \
-     -H "Content-Type: application/json" \
-     -d '{"channelName":"test_channel","uid":1234}'
-   ```
-
-2. **Verify Token Works**
-   - Use generated token in video call
-   - Check Agora Console for connection logs
-   - Monitor for token-related errors
-
-### 6. Monitoring & Debugging
-
-- **Agora Console**: Monitor call quality, connection status
-- **Backend Logs**: Track token generation requests
-- **Error Handling**: Log token generation failures
-- **Analytics**: Track video call usage and errors
-
-## Development vs Production
-
-### Development (Current)
-- Token-less mode (empty tokens)
-- Or temporary tokens from Agora Console
-- Quick testing without backend setup
-
-### Production (Required)
-- Token authentication enabled
-- Backend token server
-- Secure App Certificate storage
-- User authentication for token generation
-
-## Migration Checklist
-
-- [ ] Enable token authentication in Agora Console
-- [ ] Set up backend token server
-- [ ] Update `tokenServerUrl` in `agora_token_service.dart`
-- [ ] Test token generation endpoint
-- [ ] Test video calls with generated tokens
-- [ ] Implement token refresh mechanism
-- [ ] Add error handling for token failures
-- [ ] Set up monitoring and logging
-- [ ] Remove any hardcoded App Certificates from code
-- [ ] Test in staging environment before production
-
-## Troubleshooting
-
-### Error: Invalid Token (-8)
-- Check if token authentication is enabled in console
-- Verify token is generated correctly
-- Check token expiration time
-- Ensure App Certificate matches console
-
-### Error: Token Expired
-- Implement token refresh before expiration
-- Reduce token expiration time for testing
-- Check server time synchronization
-
-### Error: Failed to Fetch Token
-- Verify backend server is accessible
-- Check network connectivity
-- Verify endpoint URL is correct
-- Check backend server logs
-
-## Additional Resources
-
-- [Agora Token Documentation](https://docs.agora.io/en/Video/token_server)
-- [Agora Token Builder (Node.js)](https://www.npmjs.com/package/agora-access-token)
-- [Agora Token Builder (Python)](https://pypi.org/project/agora-token-builder/)
-- [Agora Console](https://console.agora.io/)
-
+- Sign up, verify the email link, sign out and return. Test Google sign-in, reset, profile upload and account deletion requests. Review a clinician with an independent administrator.
+- Publish hours, book one slot from competing patients, decline, rebook and reschedule. Verify notices in both dashboards and confirm the original slot is released only after a successful move. Verify smartphone reminders after synchronization. They are local, approximate, opt-in and can go stale if the device stays offline. There is no background push service.
+- Test Android and a different browser on HTTPS with two verified accounts, real camera and microphone, a fresh certificate and a non-production visit. Test preview, denied permission, join, mute, camera off, switching, network recovery, renewal after ten minutes, chat, hang-up, return, completion and cancellation. Check a third account is excluded. Join opens ten minutes before the scheduled start and closes at the end of the 30-minute visit. Cancellation closes connected clients and prevents renewal. Issued credentials can remain valid for up to ten minutes. Evaluate immediate server-side revocation before launch.
+- Confirm logs contain no patient details. Check database indexes, monitoring, backup restore and rollback. Keep restrictive rules in place if reverting the client. Review any other clients using the same Firestore or Storage project because unmatched paths are denied.

@@ -22,35 +22,8 @@ class ArticleCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: ListTile(
         onTap: onTap,
-        leading: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: article.imageUrl.startsWith('assets/')
-            ? Image.asset(
-                article.imageUrl,
-                width: 60,
-                height: 60,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  width: 60,
-                  height: 60,
-                  color: Colors.grey[300],
-                  child: const Icon(Icons.image, color: Colors.grey),
-                ),
-              )
-            : Image.network(
-                article.imageUrl,
-                width: 60,
-                height: 60,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  width: 60,
-                  height: 60,
-                  color: Colors.grey[300],
-                  child: const Icon(Icons.image, color: Colors.grey),
-                ),
-              ),
-        ),
-        title: Text( 
+        leading: const Icon(Icons.article_outlined),
+        title: Text(
           article.title,
           style: const TextStyle(fontWeight: FontWeight.bold),
           maxLines: 2,

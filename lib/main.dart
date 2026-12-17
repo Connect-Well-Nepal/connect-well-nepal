@@ -1,13 +1,14 @@
+import 'services/visits.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import "package:firebase_auth/firebase_auth.dart";
+import "package:cloud_firestore/cloud_firestore.dart";
 import 'package:firebase_core/firebase_core.dart';
-import 'package:connect_well_nepal/firebase_options.dart';
+import 'package:connect_well_nepal/services/firebase_config.dart';
 import 'package:connect_well_nepal/providers/app_provider.dart';
 import 'package:connect_well_nepal/screens/splash_screen.dart';
 import 'package:connect_well_nepal/utils/colors.dart';
 import 'package:flutter/foundation.dart';
-import 'package:connect_well_nepal/services/video_call_service_mobile.dart';
-import 'package:connect_well_nepal/services/video_call_service_base.dart';
 import 'package:connect_well_nepal/services/local_notification_service.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 
@@ -21,47 +22,63 @@ import 'package:timezone/data/latest_all.dart' as tz;
 /// - Global app configuration
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // Initialize timezone data for notifications
   tz.initializeTimeZones();
-  
+
   // Initialize Firebase
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    const local = bool.fromEnvironment('LOCAL_CLINIC');
+    if (local) {
+      if (Firebase.app().options.projectId != 'demo-connect-well' ||
+          !Visits.endpoint.startsWith('http://127.0.0.1:')) {
+        throw StateError(
+          'Emulator requires the local test project and endpoint.',
+        );
+      }
+      await FirebaseAuth.instance.useAuthEmulator('127.0.0.1', 9099);
+      FirebaseFirestore.instance.useFirestoreEmulator('127.0.0.1', 8188);
+    }
     if (kDebugMode) {
       debugPrint('✅ Firebase initialized successfully');
     }
   } catch (e) {
     if (kDebugMode) {
       debugPrint('❌ Firebase initialization failed: $e');
-      debugPrint('App will run in guest mode without Firebase');
     }
-    // Continue without Firebase - app can work in guest mode
-  }
-  
-  // Initialize local notifications
-  try {
-    await LocalNotificationService().initialize();
-    if (kDebugMode) {
-      debugPrint('✅ Local notifications initialized successfully');
-    }
-  } catch (e) {
-    if (kDebugMode) {
-      debugPrint('⚠️ Local notifications initialization failed: $e');
-    }
+    runApp(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Text(
+              'Connect Well Nepal needs Firebase configuration. Contact the clinic.',
+            ),
+          ),
+        ),
+      ),
+    );
+    return;
   }
 
+  // Initialize local notifications
+  if (!kIsWeb) {
+    try {
+      await LocalNotificationService().initialize();
+      if (kDebugMode) {
+        debugPrint('✅ Local notifications initialized successfully');
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('⚠️ Local notifications initialization failed: $e');
+      }
+    }
+  }
   runApp(
     MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => AppProvider()),
-        // Use platform-specific video call service
-        ChangeNotifierProvider<VideoCallServiceBase>(
-          create: (_) => VideoCallServiceMobile(),
-        ),
-      ],
+      providers: [ChangeNotifierProvider(create: (_) => AppProvider())],
       child: const ConnectWellNepalApp(),
     ),
   );

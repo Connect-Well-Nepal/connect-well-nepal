@@ -1,174 +1,60 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper function to check if user is authenticated
-    function isAuthenticated() {
-      return request.auth != null;
+    function signedIn() { return request.auth != null; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function owner(uid) { return signedIn() && request.auth.uid == uid; }
+    function admin() { return verified() && request.auth.token.get('admin',false) == true; }
+    function member(data) {
+      return verified() && (owner(data.patientId) || owner(data.doctorId));
     }
-    
-    // Helper function to check if user owns the document
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+    match /users/{uid} {
+      function validProfile() {
+        let d = request.resource.data;
+        return d.name is string && d.name.size()>0 && d.name.size()<=150
+          && (d.get('consultationFee',null)==null || (d.consultationFee is number && d.consultationFee>=0 && d.consultationFee<10000000))
+          && (d.get('availableDays',null)==null || (d.availableDays is list && d.availableDays.size()<=7))
+          && (d.get('bio',null)==null || (d.bio is string && d.bio.size()<=4000));
+      }
+      allow get: if owner(uid) || (admin() && resource.data.role in ['doctor','careProvider']);
+      allow list: if admin() && resource.data.role in ['doctor','careProvider'];
+      allow create: if owner(uid) && validProfile() && request.resource.data.id == uid
+        && request.resource.data.email == request.auth.token.email
+        && !request.resource.data.keys().hasAny(['availableSince','verifiedAt'])
+        && request.resource.data.role in ['patient','doctor','careProvider']
+        && request.resource.data.isAdmin == false && request.resource.data.isVerifiedDoctor == false;
+      allow update: if (owner(uid) && validProfile() && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name','phone','medicalHistory','profileImageUrl','dateOfBirth','gender',
+            'bloodType','allergies','emergencyContact','availableDays','availableTimeStart',
+            'availableTimeEnd','consultationFee','bio','isEmailVerified','isAvailableNow','availableSince'])
+          && (!resource.data.get('isVerifiedDoctor',false) || request.resource.data.name == resource.data.name)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['availableSince'])
+            || request.resource.data.availableSince == request.time))
+        || (owner(uid) && !resource.data.isVerifiedDoctor && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['specialty','licenseNumber','qualification','yearsOfExperience','hospitalAffiliation']))
+        || (admin() && !owner(uid) && resource.data.role in ['doctor','careProvider']
+          && resource.data.licenseNumber.size() > 0 && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['isVerifiedDoctor','verifiedAt']));
     }
-    
-    // Helper function to check if user is admin
-    function isAdmin() {
-      return isAuthenticated() && 
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+    match /appointments/{aid} {
+      allow read: if member(resource.data);
+      match /messages/{mid} {
+        function visit() { return get(/databases/$(database)/documents/appointments/$(aid)).data; }
+        allow read: if member(visit());
+        allow create: if member(visit()) && visit().status == 'confirmed'
+          && request.time.toMillis() >= visit().startMs - 600000
+          && request.time.toMillis() < visit().startMs + 1800000
+          && request.resource.data.keys().hasOnly(['senderId','body','sentAt'])
+          && owner(request.resource.data.senderId) && request.resource.data.sentAt == request.time
+          && request.resource.data.body is string && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 2000;
+      }
     }
-    
-    // ============== USERS COLLECTION ==============
-    match /users/{userId} {
-      // Users can read their own profile
-      // Also allow reading verified doctor/careProvider profiles (for patient browsing)
-      allow get: if isOwner(userId) || 
-        (resource.data.role == 'doctor' && resource.data.isVerifiedDoctor == true) ||
-        (resource.data.role == 'careProvider' && resource.data.isVerifiedDoctor == true);
-      
-      // Allow list queries for verified doctors (for browsing/searching)
-      // This allows queries like: where role == 'doctor' && isVerifiedDoctor == true
-      // Also allow admins to list pending verifications
-      allow list: if resource.data.role == 'doctor' && resource.data.isVerifiedDoctor == true ||
-        resource.data.role == 'careProvider' && resource.data.isVerifiedDoctor == true ||
-        isAdmin();
-      
-      // Users can create/update their own profile
-      // Admins can update doctor verification status
-      allow create: if isAuthenticated() && request.auth.uid == userId;
-      allow update: if isOwner(userId) || 
-        (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isVerifiedDoctor', 'verifiedAt']));
-      
-      // Users can delete their own profile
-      allow delete: if isOwner(userId);
+    // Existing threads remain readable by their original participants.
+    match /conversations/{cid} { allow read: if member(resource.data); }
+    match /messages/{mid} {
+      allow read: if member(get(/databases/$(database)/documents/conversations/$(resource.data.conversationId)).data);
     }
-    
-    // ============== APPOINTMENTS COLLECTION ==============
-    match /appointments/{appointmentId} {
-      // Users can read appointments they created or are assigned to
-      allow read: if isAuthenticated() && (
-        resource.data.patientId == request.auth.uid ||
-        resource.data.doctorId == request.auth.uid ||
-        request.auth.uid == resource.data.createdBy
-      );
-      
-      // Allow list queries for authenticated users
-      // The read rule above will ensure users only see their own appointments
-      // This enables queries like: where doctorId == request.auth.uid
-      allow list: if isAuthenticated();
-      
-      // Users can create appointments
-      allow create: if isAuthenticated() && 
-        request.resource.data.patientId == request.auth.uid;
-      
-      // Patients can update their own appointments, doctors can update assigned appointments
-      allow update: if isAuthenticated() && (
-        resource.data.patientId == request.auth.uid ||
-        resource.data.doctorId == request.auth.uid
-      );
-      
-      // Only patients can delete their own appointments
-      allow delete: if isAuthenticated() && 
-        resource.data.patientId == request.auth.uid;
-    }
-    
-    // ============== CONSULTATIONS COLLECTION ==============
-    match /consultations/{consultationId} {
-      // Users can read consultations they're part of
-      allow read: if isAuthenticated() && (
-        resource.data.patientId == request.auth.uid ||
-        resource.data.doctorId == request.auth.uid
-      );
-      
-      // Doctors and patients can create consultations
-      allow create: if isAuthenticated() && (
-        request.resource.data.patientId == request.auth.uid ||
-        request.resource.data.doctorId == request.auth.uid
-      );
-      
-      // Both parties can update consultations
-      allow update: if isAuthenticated() && (
-        resource.data.patientId == request.auth.uid ||
-        resource.data.doctorId == request.auth.uid
-      );
-    }
-    
-    // ============== REVIEWS COLLECTION ==============
-    match /reviews/{reviewId} {
-      // Anyone can read reviews (for public display)
-      allow read: if true;
-      
-      // Only authenticated users can create reviews
-      allow create: if isAuthenticated() && 
-        request.resource.data.userId == request.auth.uid;
-      
-      // Users can update/delete their own reviews
-      allow update, delete: if isAuthenticated() && 
-        resource.data.userId == request.auth.uid;
-    }
-    
-    // ============== VERIFICATION CODES COLLECTION ==============
-    match /verification_codes/{userId} {
-      // Only the user can read their own verification code
-      allow read: if isOwner(userId);
-      
-      // System can create verification codes (during signup)
-      allow create: if isAuthenticated();
-      
-      // Users can delete their own verification codes
-      allow delete: if isOwner(userId);
-    }
-    
-    // ============== CONVERSATIONS COLLECTION ==============
-    match /conversations/{conversationId} {
-      // Users can read conversations they're part of
-      allow read: if isAuthenticated() && (
-        resource.data.patientId == request.auth.uid ||
-        resource.data.doctorId == request.auth.uid
-      );
-      
-      // Allow list queries for authenticated users (filtered by patientId or doctorId)
-      allow list: if isAuthenticated();
-      
-      // Users can create conversations
-      allow create: if isAuthenticated() && (
-        request.resource.data.patientId == request.auth.uid ||
-        request.resource.data.doctorId == request.auth.uid
-      );
-      
-      // Both parties can update conversations
-      allow update: if isAuthenticated() && (
-        resource.data.patientId == request.auth.uid ||
-        resource.data.doctorId == request.auth.uid
-      );
-      
-      // Either party can delete a conversation
-      allow delete: if isAuthenticated() && (
-        resource.data.patientId == request.auth.uid ||
-        resource.data.doctorId == request.auth.uid
-      );
-    }
-    
-    // ============== MESSAGES COLLECTION ==============
-    match /messages/{messageId} {
-      // Users can read messages from conversations they're part of
-      allow read: if isAuthenticated();
-      
-      // Users can create messages in conversations they're part of
-      allow create: if isAuthenticated() && 
-        request.resource.data.senderId == request.auth.uid;
-      
-      // Messages can be updated (e.g., mark as read)
-      allow update: if isAuthenticated();
-      
-      // Senders can delete their own messages
-      allow delete: if isAuthenticated() && 
-        resource.data.senderId == request.auth.uid;
-    }
-    
-    // Deny all other access
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    match /consultations/{cid} { allow read: if member(resource.data); }
   }
 }

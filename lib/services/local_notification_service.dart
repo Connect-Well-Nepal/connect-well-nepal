@@ -37,7 +37,9 @@ class LocalNotificationService {
       }
 
       // Android initialization settings
-      const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidSettings = AndroidInitializationSettings(
+        '@mipmap/ic_launcher',
+      );
 
       // iOS initialization settings
       const iosSettings = DarwinInitializationSettings(
@@ -74,7 +76,6 @@ class LocalNotificationService {
   void _onNotificationTapped(NotificationResponse response) {
     debugPrint('Notification tapped: ${response.id}');
     debugPrint('Payload: ${response.payload}');
-    // TODO: Navigate to appointment details based on payload
   }
 
   /// Request notification permissions (iOS)
@@ -84,8 +85,10 @@ class LocalNotificationService {
         await initialize();
       }
 
-      final androidPlugin = _notifications.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+      final androidPlugin = _notifications
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
 
       if (androidPlugin != null) {
         final granted = await androidPlugin.requestNotificationsPermission();
@@ -102,12 +105,12 @@ class LocalNotificationService {
   /// Schedule appointment reminder notification
   ///
   /// [appointmentId] - Unique ID for the appointment
-  /// [doctorName] - Name of the doctor
+
   /// [appointmentDateTime] - Date and time of the appointment
   /// [reminderMinutes] - Minutes before appointment to show reminder (default: 30)
   Future<bool> scheduleAppointmentReminder({
     required String appointmentId,
-    required String doctorName,
+
     required DateTime appointmentDateTime,
     int reminderMinutes = 30,
   }) async {
@@ -155,18 +158,20 @@ class LocalNotificationService {
 
       // Schedule notification
       await _notifications.zonedSchedule(
-        int.parse(appointmentId.replaceAll(RegExp(r'[^0-9]'), '').padLeft(10, '0').substring(0, 10)),
+        _id(appointmentId),
         'Appointment Reminder',
-        'You have an appointment with $doctorName in $reminderMinutes minutes',
+        'A visit is coming up. Open Connect Well Nepal for details.',
         scheduledDate,
         details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
         payload: appointmentId,
       );
 
-      debugPrint('Appointment reminder scheduled: $appointmentId at $scheduledDate');
+      debugPrint(
+        'Appointment reminder scheduled: $appointmentId at $scheduledDate',
+      );
       return true;
     } catch (e) {
       debugPrint('Error scheduling appointment reminder: $e');
@@ -174,107 +179,13 @@ class LocalNotificationService {
     }
   }
 
-  /// Schedule multiple reminders for an appointment
-  ///
-  /// Schedules reminders at 24 hours, 2 hours, and 30 minutes before appointment
-  Future<void> scheduleAppointmentReminders({
-    required String appointmentId,
-    required String doctorName,
-    required DateTime appointmentDateTime,
-  }) async {
-    // 24 hours before
-    await scheduleAppointmentReminder(
-      appointmentId: '${appointmentId}_24h',
-      doctorName: doctorName,
-      appointmentDateTime: appointmentDateTime,
-      reminderMinutes: 24 * 60,
-    );
+  // A stable 31-bit ID across device restarts.
+  int _id(String value) =>
+      value.codeUnits.fold<int>(0, (n, c) => (31 * n + c) & 0x7fffffff);
 
-    // 2 hours before
-    await scheduleAppointmentReminder(
-      appointmentId: '${appointmentId}_2h',
-      doctorName: doctorName,
-      appointmentDateTime: appointmentDateTime,
-      reminderMinutes: 2 * 60,
-    );
-
-    // 30 minutes before
-    await scheduleAppointmentReminder(
-      appointmentId: '${appointmentId}_30m',
-      doctorName: doctorName,
-      appointmentDateTime: appointmentDateTime,
-      reminderMinutes: 30,
-    );
-  }
-
-  /// Cancel appointment reminder
-  Future<void> cancelAppointmentReminder(String appointmentId) async {
-    try {
-      // Cancel all related reminders
-      final id = int.tryParse(
-        appointmentId.replaceAll(RegExp(r'[^0-9]'), '').padLeft(10, '0').substring(0, 10),
-      );
-
-      if (id != null) {
-        await _notifications.cancel(id);
-        await _notifications.cancel(int.parse('${id}_24h'.replaceAll(RegExp(r'[^0-9]'), '').padLeft(10, '0').substring(0, 10)));
-        await _notifications.cancel(int.parse('${id}_2h'.replaceAll(RegExp(r'[^0-9]'), '').padLeft(10, '0').substring(0, 10)));
-        await _notifications.cancel(int.parse('${id}_30m'.replaceAll(RegExp(r'[^0-9]'), '').padLeft(10, '0').substring(0, 10)));
-      }
-
-      debugPrint('Appointment reminder cancelled: $appointmentId');
-    } catch (e) {
-      debugPrint('Error cancelling appointment reminder: $e');
-    }
-  }
-
-  /// Cancel all appointment reminders
   Future<void> cancelAllReminders() async {
-    try {
-      await _notifications.cancelAll();
-      debugPrint('All appointment reminders cancelled');
-    } catch (e) {
-      debugPrint('Error cancelling all reminders: $e');
-    }
+    if (!kIsWeb && _isInitialized) await _notifications.cancelAll();
   }
 
-  /// Get pending notifications
-  Future<List<PendingNotificationRequest>> getPendingNotifications() async {
-    try {
-      return await _notifications.pendingNotificationRequests();
-    } catch (e) {
-      debugPrint('Error getting pending notifications: $e');
-      return [];
-    }
-  }
-
-  /// Show immediate notification (for testing)
-  Future<void> showTestNotification() async {
-    if (!_isInitialized) {
-      await initialize();
-    }
-
-    const androidDetails = AndroidNotificationDetails(
-      'appointments',
-      'Appointment Reminders',
-      channelDescription: 'Notifications for upcoming appointments',
-      importance: Importance.high,
-      priority: Priority.high,
-    );
-
-    const iosDetails = DarwinNotificationDetails();
-
-    const details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
-
-    await _notifications.show(
-      999,
-      'Test Notification',
-      'This is a test notification',
-      details,
-    );
-  }
+  Future<void> cancel(String id) => _notifications.cancel(_id(id));
 }
-

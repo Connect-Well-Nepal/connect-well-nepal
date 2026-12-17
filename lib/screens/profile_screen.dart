@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'chat_list_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
@@ -8,14 +8,14 @@ import 'package:connect_well_nepal/screens/auth_screen.dart';
 import 'package:connect_well_nepal/utils/colors.dart';
 
 /// ProfileScreen - User profile management screen
-/// 
+///
 /// Allows users to:
 /// - View and edit their profile information
 /// - Access settings
 /// - Logout
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
-  
+
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -89,7 +89,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     color: AppColors.primaryNavyBlue.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.camera_alt, color: AppColors.primaryNavyBlue),
+                  child: const Icon(
+                    Icons.camera_alt,
+                    color: AppColors.primaryNavyBlue,
+                  ),
                 ),
                 title: const Text('Take a Photo'),
                 onTap: () {
@@ -104,7 +107,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     color: AppColors.secondaryCrimsonRed.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.photo_library, color: AppColors.secondaryCrimsonRed),
+                  child: const Icon(
+                    Icons.photo_library,
+                    color: AppColors.secondaryCrimsonRed,
+                  ),
                 ),
                 title: const Text('Choose from Gallery'),
                 onTap: () {
@@ -122,20 +128,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   /// Build profile image widget (handles both network and local files)
   Widget _buildProfileImage(String imageUrl) {
-    if (imageUrl.startsWith('file://')) {
-      // Local file
-      final filePath = imageUrl.replaceFirst('file://', '');
-      return Image.file(
-        File(filePath),
-        fit: BoxFit.cover,
-        width: 112,
-        height: 112,
-        errorBuilder: (context, error, stackTrace) {
-          return const Icon(Icons.person, size: 60);
-        },
-      );
-    } else {
-      // Network URL
+    {
       return Image.network(
         imageUrl,
         fit: BoxFit.cover,
@@ -158,7 +151,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         imageQuality: 75,
       );
 
-      if (pickedFile != null) {
+      if (pickedFile != null && mounted) {
         setState(() {
           _isUploadingImage = true;
         });
@@ -169,7 +162,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final appProvider = context.read<AppProvider>();
         // ignore: use_build_context_synchronously
         final messenger = ScaffoldMessenger.of(context);
-        await appProvider.updateProfileImage(pickedFile.path);
+        await appProvider.updateProfileImage(pickedFile);
 
         if (mounted) {
           setState(() {
@@ -185,10 +178,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         }
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isUploadingImage = false;
       });
-      
+
       if (mounted) {
         final messenger = ScaffoldMessenger.of(context);
         messenger.showSnackBar(
@@ -200,7 +194,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     }
   }
-  
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -209,21 +203,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _medicalHistoryController.dispose();
     super.dispose();
   }
-  
+
   /// Handles the save profile action
-  void _saveProfile() {
+  Future<void> _saveProfile() async {
     final appProvider = context.read<AppProvider>();
 
-    appProvider.updateUserProfile(
-      name: _nameController.text.trim(),
-      phone: _phoneController.text.trim(),
-      medicalHistory: _medicalHistoryController.text.trim(),
-    );
+    try {
+      await appProvider.updateUserProfile(
+        name: _nameController.text.trim(),
+        phone: _phoneController.text.trim(),
+        medicalHistory: _medicalHistoryController.text.trim(),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not save profile. Check your name and connection.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
 
     setState(() {
       _isEditing = false;
     });
-    
+
     // Show confirmation to user
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -251,10 +259,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 // Capture references before popping
                 final navigator = Navigator.of(context);
                 final appProvider = context.read<AppProvider>();
-                
+
                 Navigator.pop(dialogContext);
                 await appProvider.logout();
-                
+
                 if (mounted) {
                   navigator.pushAndRemoveUntil(
                     MaterialPageRoute(builder: (_) => const AuthScreen()),
@@ -272,7 +280,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       },
     );
   }
-  
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -302,7 +310,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const SizedBox(height: 16),
-              
+
               // Profile Avatar with Edit Button
               Stack(
                 children: [
@@ -318,9 +326,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     child: CircleAvatar(
-                radius: 60,
-                      backgroundColor:
-                          isDark ? const Color(0xFF1E2A3A) : Colors.white,
+                      radius: 60,
+                      backgroundColor: isDark
+                          ? const Color(0xFF1E2A3A)
+                          : Colors.white,
                       child: user?.profileImageUrl != null
                           ? ClipOval(
                               child: _buildProfileImage(user!.profileImageUrl!),
@@ -348,7 +357,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           color: AppColors.secondaryCrimsonRed,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: isDark ? const Color(0xFF1E2A3A) : Colors.white,
+                            color: isDark
+                                ? const Color(0xFF1E2A3A)
+                                : Colors.white,
                             width: 3,
                           ),
                         ),
@@ -385,13 +396,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: isDark ? Colors.white : AppColors.textPrimary,
                 ),
               ),
-              
+
               const SizedBox(height: 4),
-              
+
               // Role Badge for doctors
               if (user?.isHealthcareProfessional == true) ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.secondaryCrimsonRed.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
@@ -431,12 +445,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: isDark ? Colors.white54 : AppColors.textSecondary,
                 ),
               ),
-              
+
               // Verified Badge (at bottom of profile picture area)
               if (user?.isVerifiedDoctor == true) ...[
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.successGreen.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
@@ -466,9 +483,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
               ],
-              
+
               const SizedBox(height: 24),
-              
+
               // Edit Profile Toggle
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -494,8 +511,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             : AppColors.primaryNavyBlue,
                       ),
                       shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ],
@@ -527,18 +544,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : AppColors.primaryNavyBlue,
-                ),
-              ),
-              
-              const SizedBox(height: 20),
-              
+                        color: isDark
+                            ? Colors.white
+                            : AppColors.primaryNavyBlue,
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
                     // Full Name Field
                     _buildTextField(
                       controller: _nameController,
                       label: 'Full Name',
                       icon: Icons.person_outline,
-                      enabled: _isEditing,
+                      enabled: _isEditing && user?.isVerifiedDoctor != true,
                     ),
 
                     const SizedBox(height: 16),
@@ -574,27 +593,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         enabled: _isEditing,
                         maxLines: 4,
                         hintText: 'Add any relevant medical history...',
-                  ),
+                      ),
                     ],
 
                     if (_isEditing) ...[
                       const SizedBox(height: 24),
-              
+
                       // Save Button
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: _saveProfile,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.secondaryCrimsonRed,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    elevation: 2,
-                  ),
-                  child: const Text(
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: _saveProfile,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.secondaryCrimsonRed,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            elevation: 2,
+                          ),
+                          child: const Text(
                             'Save Changes',
                             style: TextStyle(
                               fontSize: 16,
@@ -633,7 +652,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         children: [
                           Icon(
                             Icons.medical_information,
-                            color: isDark ? Colors.white70 : AppColors.primaryNavyBlue,
+                            color: isDark
+                                ? Colors.white70
+                                : AppColors.primaryNavyBlue,
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -641,22 +662,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : AppColors.primaryNavyBlue,
+                              color: isDark
+                                  ? Colors.white
+                                  : AppColors.primaryNavyBlue,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 20),
-                      _buildInfoRow('Specialty', user?.specialty ?? 'Not specified'),
-                      _buildInfoRow('License No.', user?.licenseNumber ?? 'Not specified'),
-                      _buildInfoRow('Qualification', user?.qualification ?? 'Not specified'),
-                      _buildInfoRow('Experience', user?.yearsOfExperience != null
-                          ? '${user!.yearsOfExperience} years'
-                          : 'Not specified'),
+                      _buildInfoRow(
+                        'Specialty',
+                        user?.specialty ?? 'Not specified',
+                      ),
+                      _buildInfoRow(
+                        'License No.',
+                        user?.licenseNumber ?? 'Not specified',
+                      ),
+                      _buildInfoRow(
+                        'Qualification',
+                        user?.qualification ?? 'Not specified',
+                      ),
+                      _buildInfoRow(
+                        'Experience',
+                        user?.yearsOfExperience != null
+                            ? '${user!.yearsOfExperience} years'
+                            : 'Not specified',
+                      ),
                       if (user?.hospitalAffiliation != null)
                         _buildInfoRow('Hospital', user!.hospitalAffiliation!),
                       if (user?.consultationFee != null)
-                        _buildInfoRow('Consultation Fee', 'NPR ${user!.consultationFee!.toStringAsFixed(0)}'),
+                        _buildInfoRow(
+                          'Consultation Fee',
+                          'NPR ${user!.consultationFee!.toStringAsFixed(0)}',
+                        ),
                     ],
                   ),
                 ),
@@ -682,87 +720,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 child: Column(
                   children: [
-                    // Different actions for doctors vs patients
-                    if (user?.isHealthcareProfessional == true) ...[
-                      _buildQuickAction(
-                        icon: Icons.schedule,
-                        iconColor: Colors.blue,
-                        title: 'Manage Schedule',
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Schedule management coming soon!'),
-                            ),
-                          );
-                        },
-                      ),
-                      const Divider(height: 1),
-                      _buildQuickAction(
-                        icon: Icons.people,
-                        iconColor: Colors.green,
-                        title: 'My Patients',
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Patient list coming soon!'),
-                            ),
-                          );
-                        },
-                      ),
-                      const Divider(height: 1),
-                      _buildQuickAction(
-                        icon: Icons.analytics,
-                        iconColor: Colors.purple,
-                        title: 'Earnings & Analytics',
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Analytics coming soon!'),
-                            ),
-                          );
-                        },
-                      ),
-                    ] else ...[
-                      _buildQuickAction(
-                        icon: Icons.history,
-                        iconColor: Colors.blue,
-                        title: 'Appointment History',
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Appointment history coming soon!'),
-                            ),
-                          );
-                        },
-                      ),
-                      const Divider(height: 1),
-                      _buildQuickAction(
-                        icon: Icons.favorite,
-                        iconColor: Colors.red,
-                        title: 'Saved Doctors',
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Saved doctors coming soon!'),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                    const Divider(height: 1),
                     _buildQuickAction(
-                      icon: Icons.payment,
-                      iconColor: Colors.green,
-                      title: 'Payment Methods',
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Payment methods coming soon!'),
-                          ),
-                        );
-                      },
+                      icon: Icons.forum_outlined,
+                      iconColor: Colors.blueGrey,
+                      title: 'Earlier conversations',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ChatArchive(uid: user!.id),
+                        ),
+                      ),
                     ),
-                    const Divider(height: 1),
                     _buildQuickAction(
                       icon: Icons.settings,
                       iconColor: Colors.grey,
@@ -771,7 +739,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                              builder: (_) => const SettingsScreen()),
+                            builder: (_) => const SettingsScreen(),
+                          ),
                         );
                       },
                     ),
@@ -787,7 +756,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 height: 50,
                 child: OutlinedButton.icon(
                   onPressed: _showLogoutConfirmation,
-                  icon: const Icon(Icons.logout, color: AppColors.secondaryCrimsonRed),
+                  icon: const Icon(
+                    Icons.logout,
+                    color: AppColors.secondaryCrimsonRed,
+                  ),
                   label: const Text(
                     'Logout',
                     style: TextStyle(
@@ -797,7 +769,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.secondaryCrimsonRed),
+                    side: const BorderSide(
+                      color: AppColors.secondaryCrimsonRed,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -829,9 +803,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       enabled: enabled,
       keyboardType: keyboardType,
       maxLines: maxLines,
-      style: TextStyle(
-        color: isDark ? Colors.white : AppColors.textPrimary,
-      ),
+      style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
       decoration: InputDecoration(
         labelText: label,
         hintText: hintText,
@@ -851,11 +823,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         filled: true,
         fillColor: enabled
             ? (isDark
-                ? Colors.white.withValues(alpha: 0.05)
-                : AppColors.backgroundOffWhite)
+                  ? Colors.white.withValues(alpha: 0.05)
+                  : AppColors.backgroundOffWhite)
             : (isDark
-                ? Colors.white.withValues(alpha: 0.02)
-                : Colors.grey.withValues(alpha: 0.1)),
+                  ? Colors.white.withValues(alpha: 0.02)
+                  : Colors.grey.withValues(alpha: 0.1)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,

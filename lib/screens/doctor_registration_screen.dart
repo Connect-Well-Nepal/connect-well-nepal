@@ -14,12 +14,12 @@ import 'package:connect_well_nepal/utils/colors.dart';
 /// - Experience
 /// - Hospital affiliation
 class DoctorRegistrationScreen extends StatefulWidget {
-  final String verificationCode;
+  final bool google;
   final UserRole role;
 
   const DoctorRegistrationScreen({
     super.key,
-    required this.verificationCode,
+    this.google = false,
     required this.role,
   });
 
@@ -78,7 +78,7 @@ class _DoctorRegistrationScreenState extends State<DoctorRegistrationScreen> {
     bool success;
 
     // Check if this is a Google Sign-In user (empty verification code)
-    if (widget.verificationCode.isEmpty) {
+    if (widget.google) {
       // Google Sign-In user - use completeGoogleSignIn with doctor fields
       success = await appProvider.completeGoogleSignIn(
         role: widget.role,
@@ -93,7 +93,6 @@ class _DoctorRegistrationScreenState extends State<DoctorRegistrationScreen> {
     } else {
       // Email sign-up user - verify code and complete
       success = await appProvider.completeSignUp(
-        verificationCode: widget.verificationCode,
         specialty: _selectedSpecialty ?? _specialtyController.text,
         licenseNumber: _licenseController.text.trim(),
         qualification: _qualificationController.text.trim(),
@@ -104,6 +103,7 @@ class _DoctorRegistrationScreenState extends State<DoctorRegistrationScreen> {
       );
     }
 
+    if (!mounted) return;
     setState(() {
       _isSubmitting = false;
     });
@@ -131,7 +131,9 @@ class _DoctorRegistrationScreenState extends State<DoctorRegistrationScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isDoctor ? 'Doctor Registration' : 'Care Provider Registration'),
+        title: Text(
+          isDoctor ? 'Doctor Registration' : 'Care Provider Registration',
+        ),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
@@ -151,7 +153,9 @@ class _DoctorRegistrationScreenState extends State<DoctorRegistrationScreen> {
                 child: Row(
                   children: [
                     Icon(
-                      isDoctor ? Icons.medical_services : Icons.health_and_safety,
+                      isDoctor
+                          ? Icons.medical_services
+                          : Icons.health_and_safety,
                       color: AppColors.primaryNavyBlue,
                       size: 32,
                     ),
@@ -165,7 +169,9 @@ class _DoctorRegistrationScreenState extends State<DoctorRegistrationScreen> {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : AppColors.primaryNavyBlue,
+                              color: isDark
+                                  ? Colors.white
+                                  : AppColors.primaryNavyBlue,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -173,7 +179,9 @@ class _DoctorRegistrationScreenState extends State<DoctorRegistrationScreen> {
                             'Please provide your professional details for verification.',
                             style: TextStyle(
                               fontSize: 13,
-                              color: isDark ? Colors.white70 : AppColors.textSecondary,
+                              color: isDark
+                                  ? Colors.white70
+                                  : AppColors.textSecondary,
                             ),
                           ),
                         ],
@@ -310,21 +318,22 @@ class _DoctorRegistrationScreenState extends State<DoctorRegistrationScreen> {
                 decoration: BoxDecoration(
                   color: Colors.amber.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: Colors.amber.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
-                      Icons.info_outline,
-                      color: Colors.amber,
-                    ),
+                    const Icon(Icons.info_outline, color: Colors.amber),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         'Your credentials will be verified by our team. You\'ll receive a notification once verified.',
                         style: TextStyle(
                           fontSize: 13,
-                          color: isDark ? Colors.white70 : AppColors.textSecondary,
+                          color: isDark
+                              ? Colors.white70
+                              : AppColors.textSecondary,
                         ),
                       ),
                     ),
@@ -407,9 +416,7 @@ class _DoctorRegistrationScreenState extends State<DoctorRegistrationScreen> {
           decoration: InputDecoration(
             hintText: hint,
             prefixIcon: Icon(icon),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(
@@ -429,4 +436,3 @@ class _DoctorRegistrationScreenState extends State<DoctorRegistrationScreen> {
     );
   }
 }
-
