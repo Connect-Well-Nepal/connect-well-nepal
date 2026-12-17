@@ -167,6 +167,26 @@ test(
         .set({ body: "personal", senderId: "p" });
       await db.doc("users/p").set({ role: "patient", isAdmin: false });
       await db.doc("calendars/private").set({ entries: [] });
+      const doctorProfile = {
+        id: { stringValue: "newDoc" },
+        email: { stringValue: "newDoc@example.org" },
+        name: { stringValue: "Test doctor" },
+        role: { stringValue: "doctor" },
+        isAdmin: { booleanValue: false },
+        isVerifiedDoctor: { booleanValue: false },
+      };
+      await db.doc("users/newDoc").delete();
+      await access("newDoc", "users/newDoc", 403, {
+        ...doctorProfile,
+        isVerifiedDoctor: { booleanValue: true },
+      });
+      await access("newDoc", "users/newDoc", 200, doctorProfile);
+      await access(
+        "newDoc",
+        "users/newDoc?updateMask.fieldPaths=isVerifiedDoctor",
+        403,
+        { isVerifiedDoctor: { booleanValue: true } },
+      );
       await access("p", "appointments/example", 200);
       await access("d", "appointments/example/messages/m", 200);
       await access("q", "appointments/example", 403);
@@ -217,3 +237,51 @@ test("short-notice opt-in expires and never crosses midnight", () => {
     [],
   );
 });
+
+test(
+  "legacy migration requires explicit approval, reserves both calendars and detects conflicts",
+  { skip: !process.env.FIRESTORE_EMULATOR_HOST },
+  async () => {
+    const { Firestore } = require("firebase-admin/firestore");
+    const { migrate } = require("./migrate");
+    const db = new Firestore({ projectId: "demo-connect-well" });
+    const day = new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10);
+    const record = {
+      doctorId: "oldDoc",
+      patientId: "oldPatient",
+      appointmentTime: day + "T12:15:00",
+      type: "video",
+      status: "confirmed",
+    };
+    const first = db.doc("appointments/oldVisit");
+    const second = db.doc("appointments/otherVisit");
+    try {
+      await db.doc("users/oldDoc").set(doctor);
+      await db.doc("users/oldPatient").set({ role: "patient" });
+      await first.set(record);
+      await second.set(record);
+      assert.equal(await migrate(db, first, false), "ready");
+      assert.equal((await first.get()).get("startMs"), undefined);
+      assert.equal(await migrate(db, first, true), "migrated");
+      assert.equal(await migrate(db, first, true), "ignored");
+      assert.equal(await migrate(db, second, true), "conflict");
+      for (const uid of ["oldDoc", "oldPatient"]) {
+        const calendar = await db.doc("calendars/" + uid + "_" + day).get();
+        assert.deepEqual(calendar.get("entries"), [
+          { id: "oldVisit", startMs: Date.parse(day + "T06:30:00Z") },
+        ]);
+      }
+      await handle(db, "oldPatient", {
+        action: "cancel",
+        appointmentId: "oldVisit",
+      });
+      assert.equal(await migrate(db, second, true), "migrated");
+      await handle(db, "oldPatient", {
+        action: "cancel",
+        appointmentId: "otherVisit",
+      });
+    } finally {
+      await db.terminate();
+    }
+  },
+);
