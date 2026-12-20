@@ -255,3 +255,8 @@ functions/.env*
 functions/.secret*
 android/key.properties
 *.jks
+
+# Local private preview credentials/state
+booking-api/.dev.vars*
+booking-api/.wrangler/
+booking-api/wrangler.jsonc

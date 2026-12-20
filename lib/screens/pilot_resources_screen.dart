@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'pilot_intake_screen.dart';
 
 const earlyAccessForm =
     'https://docs.google.com/forms/d/e/1FAIpQLSfVAaQEv-VuqOHWWLX9JZP2TX74gSI2PKygXtVRUw-bQNWANw/viewform';
@@ -54,9 +55,24 @@ class PilotResourcesScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 FilledButton(
-                  onPressed: () => openPilotLink(context, earlyAccessForm),
+                  onPressed: () => bookingApi.isEmpty
+                      ? openPilotLink(context, earlyAccessForm)
+                      : Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => const PilotIntake(booking: false),
+                          ),
+                        ),
                   child: const Text('Join early access'),
                 ),
+                if (bookingApi.isNotEmpty)
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => const PilotIntake(booking: true),
+                      ),
+                    ),
+                    child: const Text('Request a test visit'),
+                  ),
               ],
             ),
           ),
