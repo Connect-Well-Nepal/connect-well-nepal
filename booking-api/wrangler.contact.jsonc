@@ -1,0 +1,15 @@
+{
+  "name": "cwn-contact-test",
+  "main": "contact-worker.mjs",
+  "compatibility_date": "2026-12-20",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {"CONTACT_ORIGIN": "http://localhost:8080"},
+  "d1_databases": [{
+    "binding": "CONTACT_DB",
+    "database_name": "cwn-contact-test",
+    "database_id": "REPLACE_WITH_TEST_DATABASE_ID",
+    "migrations_dir": "contact-migrations"
+  }],
+  "triggers": {"crons": ["0 22 * * *"]}
+}
