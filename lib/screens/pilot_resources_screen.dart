@@ -7,8 +7,11 @@ const earlyAccessForm =
 
 Future<void> openPilotLink(BuildContext context, String url) async {
   try {
-    if (await launchUrl(Uri.parse(url), mode: LaunchMode.platformDefault,
-        webOnlyWindowName: '_blank')) {
+    if (await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.platformDefault,
+      webOnlyWindowName: '_blank',
+    )) {
       return;
     }
   } catch (_) {
@@ -40,8 +43,10 @@ class PilotResourcesScreen extends StatelessWidget {
               children: [
                 Text('Early access', style: theme.textTheme.labelLarge),
                 const SizedBox(height: 6),
-                Text('Resources for your next visit',
-                    style: theme.textTheme.headlineSmall),
+                Text(
+                  'Resources for your next visit',
+                  style: theme.textTheme.headlineSmall,
+                ),
                 const SizedBox(height: 8),
                 const Text(
                   'Use the visit checklist or browse trusted health resources. '
@@ -94,7 +99,11 @@ class PilotResourcesScreen extends StatelessWidget {
 }
 
 class _Resource extends StatelessWidget {
-  const _Resource({required this.title, required this.subtitle, required this.url});
+  const _Resource({
+    required this.title,
+    required this.subtitle,
+    required this.url,
+  });
   final String title;
   final String subtitle;
   final String url;
@@ -126,7 +135,7 @@ class _VisitChecklistState extends State<VisitChecklist> {
     'questions': 'Have your questions ready for the clinician',
   };
   static const _key = 'pilot-checklist.v1';
-  final _preferences = SharedPreferencesAsync();
+  SharedPreferences? _preferences;
   Set<String> _completed = {};
   bool _busy = true;
   bool _storageAvailable = true;
@@ -139,20 +148,35 @@ class _VisitChecklistState extends State<VisitChecklist> {
 
   Future<void> _load() async {
     try {
-      final saved = (await _preferences.getStringList(_key) ?? [])
-          .where(_items.containsKey).toSet();
-      if (mounted) setState(() { _completed = saved; _busy = false; });
+      final preferences = await SharedPreferences.getInstance();
+      _preferences = preferences;
+      final saved = (preferences.getStringList(_key) ?? [])
+          .where(_items.containsKey)
+          .toSet();
+      if (mounted)
+        setState(() {
+          _completed = saved;
+          _busy = false;
+        });
     } catch (_) {
-      if (mounted) setState(() { _storageAvailable = false; _busy = false; });
+      if (mounted)
+        setState(() {
+          _storageAvailable = false;
+          _busy = false;
+        });
     }
   }
 
   Future<void> _change(Set<String> next) async {
     if (_busy) return;
-    setState(() { _busy = true; _completed = next; });
+    setState(() {
+      _busy = true;
+      _completed = next;
+    });
     try {
       if (_storageAvailable) {
-        await _preferences.setStringList(_key, next.toList());
+        final saved = await _preferences?.setStringList(_key, next.toList());
+        if (saved != true) throw StateError('Checklist storage unavailable');
       }
     } catch (_) {
       if (mounted) setState(() => _storageAvailable = false);
@@ -185,12 +209,17 @@ class _VisitChecklistState extends State<VisitChecklist> {
               controlAffinity: ListTileControlAffinity.leading,
               title: Text(item.value),
               value: _completed.contains(item.key),
-              onChanged: _busy ? null : (checked) {
-                final next = {..._completed};
-                if (checked == true) { next.add(item.key); }
-                else { next.remove(item.key); }
-                _change(next);
-              },
+              onChanged: _busy
+                  ? null
+                  : (checked) {
+                      final next = {..._completed};
+                      if (checked == true) {
+                        next.add(item.key);
+                      } else {
+                        next.remove(item.key);
+                      }
+                      _change(next);
+                    },
             ),
         ],
       ),

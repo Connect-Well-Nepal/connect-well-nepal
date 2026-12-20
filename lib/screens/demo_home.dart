@@ -33,13 +33,14 @@ class _DemoHomeState extends State<DemoHome> {
     appBar: AppBar(title: const Text('Connect Well Nepal')),
     body: Column(
       children: [
-        if (page != 3) const Padding(
-          padding: EdgeInsets.all(12),
-          child: Text(
-            'Practice only. Appointments are fictional and calls are simulated.',
-            textAlign: TextAlign.center,
+        if (page != 3)
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text(
+              'Practice only. Appointments are fictional and calls are simulated.',
+              textAlign: TextAlign.center,
+            ),
           ),
-        ),
         Expanded(
           child: Center(
             child: ConstrainedBox(
@@ -67,10 +68,7 @@ class _DemoHomeState extends State<DemoHome> {
       selectedIndex: page,
       onDestinationSelected: select,
       destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.search),
-          label: 'Practice',
-        ),
+        NavigationDestination(icon: Icon(Icons.search), label: 'Practice'),
         NavigationDestination(
           icon: Icon(Icons.calendar_month),
           label: 'Visits',
