@@ -1,0 +1,1 @@
+{"name":"cwn-booking-private-test","private":true,"type":"module","scripts":{"test":"node --test *.test.mjs"},"dependencies":{"jose":"6.2.3"}}

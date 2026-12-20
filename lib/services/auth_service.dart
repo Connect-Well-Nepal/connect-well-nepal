@@ -18,7 +18,13 @@ class AuthService {
   AuthService._internal();
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  static const _googleServerClientId = String.fromEnvironment(
+    'CWN_GOOGLE_WEB_CLIENT_ID',
+  );
   late final GoogleSignIn _googleSignIn = GoogleSignIn(
+    serverClientId: _googleServerClientId.isEmpty
+        ? null
+        : _googleServerClientId,
     scopes: ['email', 'profile'],
   );
   final DatabaseService _dbService = DatabaseService();

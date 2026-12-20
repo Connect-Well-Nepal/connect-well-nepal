@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 typedef Data = Map<String, dynamic>;
 const demoMode = bool.fromEnvironment('CWN_DEMO');
+const clinicPreview = bool.fromEnvironment('CWN_CLINIC_PREVIEW');
 const zoneOffset = Duration(hours: 5, minutes: 45);
 DateTime nepal(int ms) =>
     DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true).add(zoneOffset);
@@ -62,7 +63,9 @@ class Visits {
           .timeout(const Duration(seconds: 25));
       final result = jsonDecode(utf8.decode(response.bodyBytes)) as Data;
       if (response.statusCode != 200) {
-        throw VisitFailure(result['error'] ?? 'Please try again.');
+        throw VisitFailure(
+          result['error'] ?? result['message'] ?? 'Please try again.',
+        );
       }
       return result;
     } on VisitFailure {

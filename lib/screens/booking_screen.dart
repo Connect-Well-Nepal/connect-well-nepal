@@ -181,7 +181,7 @@ class _BookingState extends State<BookingScreen> {
         'date': date,
         'startMs': selected,
         'type': type,
-        'symptoms': notes.text.trim(),
+        if (!clinicPreview) 'symptoms': notes.text.trim(),
         if (widget.existing != null) 'appointmentId': widget.existing!['id'],
       });
       if (mounted) Navigator.pop(context, true);
@@ -291,16 +291,16 @@ class _BookingState extends State<BookingScreen> {
                     .toList(),
               ),
               const SizedBox(height: 20),
-              if (!demoMode)
-                TextField(
-                  controller: notes,
-                  maxLines: 3,
-                  maxLength: 1500,
-                  decoration: const InputDecoration(
-                    labelText: 'Reason for visit (optional)',
-                    border: OutlineInputBorder(),
+              if (!demoMode && !clinicPreview)
+                  TextField(
+                    controller: notes,
+                    maxLines: 3,
+                    maxLength: 1500,
+                    decoration: const InputDecoration(
+                      labelText: 'Reason for visit (optional)',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
-                ),
               Text(
                 widget.existing == null
                     ? 'Your clinician will confirm the time.'

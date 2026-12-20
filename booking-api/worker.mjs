@@ -1,3 +1,4 @@
+import clinic from './clinic.mjs';
 const roles = ['doctor', 'nurse', 'caregiver', 'patient', 'other'];
 const enc = new TextEncoder();
 
@@ -31,7 +32,7 @@ export function createWorker(deliver = send) {
     if (req.method === 'OPTIONS') return new Response(null,{status:204,headers});
     try {
       const allow = (env.TEST_EMAILS || '').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
-      if (!allow.length || (env.CODE_SECRET || '').length < 32) return reply(503,{message:'The private test has not been configured.'});
+      if (path !== '/v1/clinic' && (!allow.length || (env.CODE_SECRET || '').length < 32)) return reply(503,{message:'The private test has not been configured.'});
       const now = Math.floor(Date.now()/1000);
       const p = (q,...args)=>env.DB.prepare(q).bind(...args);
       if (req.method === 'GET' && path === '/v1/slots') {
@@ -57,6 +58,7 @@ export function createWorker(deliver = send) {
       let input;
       try {input=JSON.parse(raw+decoder.decode());} catch {return reply(400,{message:'Invalid request.'});}
       if (!input || typeof input !== 'object' || Array.isArray(input)) return reply(400,{message:'Invalid request.'});
+      if (path === '/v1/clinic') return clinic(req,env,reply,input);
       if (path === '/v1/start') {
         const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
         const {purpose,value} = input;

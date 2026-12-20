@@ -34,9 +34,17 @@ void main() async {
 
   // Initialize Firebase
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    final options = DefaultFirebaseOptions.currentPlatform;
+    if (clinicPreview) {
+      final uri = Uri.parse(Visits.endpoint);
+      if (options.projectId == 'connect-well-nepal' ||
+          options.projectId == 'demo-connect-well' ||
+          uri.scheme != 'https' ||
+          uri.path != '/v1/clinic') {
+        throw StateError('The clinic preview requires isolated test settings.');
+      }
+    }
+    await Firebase.initializeApp(options: options);
     const local = bool.fromEnvironment('LOCAL_CLINIC');
     if (local) {
       if (Firebase.app().options.projectId != 'demo-connect-well' ||
@@ -110,6 +118,14 @@ class ConnectWellNepalApp extends StatelessWidget {
           // metadata
           title: 'Connect Well Nepal',
           debugShowCheckedModeBanner: false,
+
+          builder: clinicPreview
+              ? (_, child) => Banner(
+                  message: 'Private preview',
+                  location: BannerLocation.topEnd,
+                  child: child ?? const SizedBox.shrink(),
+                )
+              : null,
 
           // Theme mode from provider
           themeMode: appProvider.themeMode,
