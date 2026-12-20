@@ -153,17 +153,19 @@ class _VisitChecklistState extends State<VisitChecklist> {
       final saved = (preferences.getStringList(_key) ?? [])
           .where(_items.containsKey)
           .toSet();
-      if (mounted)
+      if (mounted) {
         setState(() {
           _completed = saved;
           _busy = false;
         });
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _storageAvailable = false;
           _busy = false;
         });
+      }
     }
   }
 
