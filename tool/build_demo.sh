@@ -12,3 +12,11 @@ s = s.replace('<head>', '<head>\n  <meta name="robots" content="noindex,nofollow
 s = s.replace('<title>Connect Well Nepal - Your Telehealth Partner</title>', '<title>ConnectWell Nepal | Early Access</title>')
 p.write_text(s+'\n')
 PYTHON
+
+# Bundle the exact default typeface shipped with the pinned toolchain so the
+# no-CDN build renders text on browsers that cannot reach the font CDN.
+flutter_bin="$(dirname "$(realpath "$(command -v flutter)")")"
+roboto="$flutter_bin/cache/dart-sdk/bin/resources/devtools/assets/fonts/Roboto"
+install -m 644 "$roboto/Roboto-Regular.ttf" "$roboto/Roboto-Medium.ttf" \
+  "$roboto/Roboto-Bold.ttf" tool/Roboto-LICENSE.txt build/web/assets/fonts/
+python3 tool/bundle_pilot_fonts.py build/web
