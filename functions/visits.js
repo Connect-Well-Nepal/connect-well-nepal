@@ -32,6 +32,24 @@ function minutes(text) {
 }
 // A clinician can opt in for one hour. Offer five-minute boundaries
 // inside the next ten minutes without crossing the calendar partition.
+function clinicVisit(provider, config) {
+  const c = provider?.inPersonBooking;
+  const text = (s, limit) =>
+    typeof s === "string" && s.trim().length > 0 && s.length <= limit;
+  if (!config.inPerson || !c || !text(c.name, 150) ||
+      !text(c.address, 250) || !Array.isArray(c.availableDays) ||
+      !c.availableDays.length || !c.availableDays.every((d) => days.includes(d)))
+    return null;
+  try {
+    if (minutes(c.availableTimeEnd) - minutes(c.availableTimeStart) < 30)
+      return null;
+  } catch (error) {
+    if (error instanceof VisitError) return null;
+    throw error;
+  }
+  return c;
+}
+const publicLocation = (c) => ({ name: c.name.trim(), address: c.address.trim() });
 function quickTimes(provider, date, now) {
   const changed = provider.availableSince?.toMillis?.();
   if (
@@ -155,8 +173,10 @@ async function handle(db, uid, data, config = {}) {
             bio,
             yearsOfExperience,
           } = doc.data();
+          const clinic = clinicVisit(doc.data(), config);
           return {
             id: doc.id,
+            ...(clinic ? { inPersonLocation: publicLocation(clinic) } : {}),
             quick:
               quickTimes(
                 doc.data(),
@@ -243,21 +263,31 @@ async function handle(db, uid, data, config = {}) {
         );
         await release();
       }
-      const times = slots(doctor, date, now);
+      const inPerson = type === "in_person";
+      const clinic = inPerson ? clinicVisit(doctor, config) : null;
+      check(!inPerson || clinic, "This clinician does not offer in-person appointments.");
+      check(!visit || (visit.type === "in_person") === inPerson,
+        "To change between clinic and online care, request a new appointment.");
+      const times = slots(clinic ? {
+        availableDays: clinic.availableDays,
+        availableTimeStart: clinic.availableTimeStart,
+        availableTimeEnd: clinic.availableTimeEnd,
+      } : doctor, date, now);
       const a = await load(providerId, date),
         b = await load(uid, date);
       const free = times.filter((t) => available(a, t) && available(b, t));
       if (action === "slots")
         return {
           times: free,
-          quick: quickTimes(doctor, date, now).filter((t) => free.includes(t)),
+          quick: inPerson ? [] : quickTimes(doctor, date, now).filter((t) => free.includes(t)),
+          ...(clinic ? { inPersonLocation: publicLocation(clinic) } : {}),
         };
       check(
         free.includes(startMs),
         "That time is unavailable. Choose another slot.",
       );
       check(
-        ["video", "voice", "chat"].includes(type) &&
+        (["video", "voice", "chat"].includes(type) || !!clinic) &&
           typeof symptoms === "string" &&
           symptoms.length <= 1500,
       );
@@ -272,6 +302,7 @@ async function handle(db, uid, data, config = {}) {
         startMs,
         dateTime: new Date(startMs).toISOString(),
         type,
+        ...(clinic ? { inPersonLocation: publicLocation(clinic) } : {}),
         symptoms,
         status: "pending",
         updatedAt: new Date(now).toISOString(),

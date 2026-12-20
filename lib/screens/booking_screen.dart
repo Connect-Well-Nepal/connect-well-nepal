@@ -94,6 +94,8 @@ class _DirectoryState extends State<Directory> {
                             ].whereType<String>().join(' · '),
                           ),
                           if (d['bio'] != null) Text(d['bio']),
+                          if (d['inPersonLocation'] is Data)
+                            const Text('Online chat and in-person visits'),
                           if (d['quick'] == true)
                             const Text(
                               'Accepting short-notice requests',
@@ -113,6 +115,7 @@ class _DirectoryState extends State<Directory> {
                                       builder: (_) => BookingScreen(
                                         doctorId: d['id'],
                                         name: d['name'],
+                                        clinic: d['inPersonLocation'] as Data?,
                                       ),
                                     ),
                                   );
@@ -142,12 +145,13 @@ class _DirectoryState extends State<Directory> {
 
 class BookingScreen extends StatefulWidget {
   final String doctorId, name;
-  final Data? existing;
+  final Data? existing, clinic;
   const BookingScreen({
     super.key,
     required this.doctorId,
     required this.name,
     this.existing,
+    this.clinic,
   });
   @override
   State<BookingScreen> createState() => _BookingState();
@@ -155,13 +159,13 @@ class BookingScreen extends StatefulWidget {
 
 class _BookingState extends State<BookingScreen> {
   late String date = widget.existing?['date'] ?? day(nowMs);
-  late String type = clinicPreview ? 'chat' : widget.existing?['type'] ?? 'video';
+  late String type = widget.existing?['type'] ?? (clinicPreview ? 'chat' : 'video');
   late final notes = TextEditingController(text: widget.existing?['symptoms']);
   int? selected;
   bool busy = false;
   late Future<Data> times = load();
   Future<Data> load() =>
-      Visits.request('slots', {'doctorId': widget.doctorId, 'date': date});
+      Visits.request('slots', {'doctorId': widget.doctorId, 'date': date, 'type': type});
   void refresh() => setState(() {
     selected = null;
     times = load();
@@ -212,6 +216,27 @@ class _BookingState extends State<BookingScreen> {
               ),
               const SizedBox(height: 8),
               const Text('30 minutes · Nepal time (UTC+5:45)'),
+              if (clinicPreview && widget.existing == null && widget.clinic != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final mode in ['chat', 'in_person'])
+                        ChoiceChip(
+                          label: Text(mode == 'chat' ? 'Online chat' : 'In-person visit'),
+                          selected: type == mode,
+                          onSelected: (_) {
+                            if (type == mode) return;
+                            type = mode;
+                            refresh();
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              if (clinicPreview && widget.clinic == null && type == 'chat')
+                const Text('Online chat'),
               const SizedBox(height: 20),
               OutlinedButton.icon(
                 icon: const Icon(Icons.calendar_today_outlined),
@@ -247,34 +272,45 @@ class _BookingState extends State<BookingScreen> {
                   }
                   final free = (s.data!['times'] as List).cast<int>();
                   final quick = (s.data!['quick'] as List?) ?? [];
+                  final location = s.data!['inPersonLocation'] as Data?;
                   if (free.isEmpty) {
                     return const Text(
                       'No openings on this date. Choose another day.',
                     );
                   }
-                  return Wrap(
-                    spacing: 10,
-                    runSpacing: 6,
-                    children: free
-                        .map(
-                          (t) => ChoiceChip(
-                            label: Text(
-                              quick.contains(t)
-                                  ? 'Soon · ${clock(t)}'
-                                  : clock(t),
-                            ),
-                            selected: t == selected,
-                            onSelected: (_) => setState(() => selected = t),
-                          ),
-                        )
-                        .toList(),
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (location != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text('${location["name"]} · ${location["address"]}'),
+                        ),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 6,
+                        children: free
+                            .map(
+                              (t) => ChoiceChip(
+                                label: Text(
+                                  quick.contains(t)
+                                      ? 'Soon · ${clock(t)}'
+                                      : clock(t),
+                                ),
+                                selected: t == selected,
+                                onSelected: (_) => setState(() => selected = t),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ],
                   );
                 },
               ),
               const Divider(height: 40),
-              Wrap(
+              if (!clinicPreview) Wrap(
                 spacing: 8,
-                children: [if (!clinicPreview) ...['video', 'voice'], if (!demoMode) 'chat']
+                children: ['video', 'voice', if (!demoMode) 'chat']
                     .map(
                       (key) => ChoiceChip(
                         label: Text(

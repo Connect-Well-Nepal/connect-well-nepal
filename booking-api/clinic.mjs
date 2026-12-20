@@ -34,13 +34,13 @@ export function createClinic({authenticate=identity, provisioning, handle=visits
     const enabled=env.CWN_AGORA_FREE_TIER_VERIFIED==='true' &&
       /^[a-f0-9]{32}$/i.test(env.AGORA_APP_ID||'') && /^[a-f0-9]{32}$/i.test(env.AGORA_CERTIFICATE||'');
     if (input.action==='ticket' && !enabled) return reply(503,{error:'Private test calling is not configured yet.'});
-    if (['book','reschedule'].includes(input.action) && !enabled && input.type!=='chat') {
-      return reply(400,{error:'Only chat visits can be booked in this preview.'});
+    if (['book','reschedule'].includes(input.action) && !enabled && !['chat','in_person'].includes(input.type)) {
+      return reply(400,{error:'Only online chat and participating clinic visits can be booked in this preview.'});
     }
     try {
       const db=provisioning ? await provisioning(env) : firestore(project,
         await serviceAccess(project,env.FIRESTORE_CLIENT_EMAIL,env.FIRESTORE_PRIVATE_KEY));
-      const data=await handle(db,user.uid,input,enabled?{appId:env.AGORA_APP_ID,certificate:env.AGORA_CERTIFICATE}:{});
+      const data=await handle(db,user.uid,input,{inPerson:true,...(enabled?{appId:env.AGORA_APP_ID,certificate:env.AGORA_CERTIFICATE}:{})});
       return reply(200,data);
     } catch(error) {
       if (error instanceof visits.VisitError) return reply(409,{error:error.message});

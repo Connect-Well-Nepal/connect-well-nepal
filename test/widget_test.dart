@@ -57,6 +57,15 @@ void main() {
       await render({...a, 'type': 'chat'});
       expect(find.text('Join video'), findsNothing);
       expect(find.text('Open chat'), findsOneWidget);
+      await render({
+        ...a,
+        'type': 'in_person',
+        'inPersonLocation': {'name': 'Test clinic', 'address': 'Test address'},
+      });
+      expect(find.text('Test clinic · Test address'), findsOneWidget);
+      expect(find.text('In-person visit · confirmed'), findsOneWidget);
+      expect(find.text('Open chat'), findsNothing);
+      expect(find.text('Join video'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

@@ -285,3 +285,53 @@ test(
     }
   },
 );
+
+test("in-person visits use clinic hours, trusted location, and the same provider calendar", async () => {
+  const d = new Date(Date.now() + 7 * 86400000);
+  const date = d.toISOString().slice(0, 10);
+  const weekday = d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+  const docs = new Map(Object.entries({
+    "users/d": { ...doctor, availableDays: [weekday], inPersonBooking: {
+      name: "Fictional Clinic", address: "Test address",
+      availableDays: [weekday],
+      availableTimeStart: "09:00", availableTimeEnd: "09:30",
+    } },
+    "users/p": { role: "patient", name: "P" },
+    "users/q": { role: "patient", name: "Q" },
+  }));
+  let serial = 0;
+  const ref = (path) => ({ path, id: path.split("/").at(-1) });
+  const db = {
+    doc: ref,
+    collection: (group) => ({ doc: (id = String(++serial)) => ref(group + "/" + id) }),
+    runTransaction: async (run) => {
+      const pending = new Map();
+      const write = (r, v) => pending.set(r.path, structuredClone(v));
+      const result = await run({
+        get: async (r) => ({ data: () => structuredClone(docs.get(r.path)) }),
+        create: write, set: write,
+        update: (r, v) => write(r, { ...docs.get(r.path), ...v }),
+      });
+      for (const [path, value] of pending) docs.set(path, value);
+      return result;
+    },
+  };
+  const body = { date, doctorId: "d", type: "in_person" };
+  const run = (uid, action, args = {}, config = { inPerson: true }) =>
+    handle(db, uid, { ...body, action, ...args }, config);
+  await assert.rejects(run("p", "slots", {}, {}), /does not offer/);
+  const { times, quick, inPersonLocation } = await run("p", "slots");
+  assert.equal(times.length, 1);
+  assert.deepEqual(quick, []);
+  assert.deepEqual(inPersonLocation, { name: "Fictional Clinic", address: "Test address" });
+  const { id } = await run("p", "book", { startMs: times[0], inPersonLocation: { address: "Not trusted" } });
+  assert.equal(docs.get("appointments/" + id).status, "pending");
+  assert.deepEqual(docs.get("appointments/" + id).inPersonLocation, inPersonLocation);
+  assert.equal((await run("q", "slots", { type: "chat" })).times.includes(times[0]), false);
+  await assert.rejects(run("q", "book", { startMs: times[0], type: "chat" }), /unavailable/);
+  await run("d", "confirm", { appointmentId: id });
+  await run("p", "cancel", { appointmentId: id });
+  assert.deepEqual((await run("q", "slots")).times, times);
+  docs.get("users/d").inPersonBooking.address = "";
+  await assert.rejects(run("q", "book", { startMs: times[0] }), /does not offer/);
+});

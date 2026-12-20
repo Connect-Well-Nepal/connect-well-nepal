@@ -20,7 +20,7 @@ service cloud.firestore {
       allow list: if admin() && resource.data.role in ['doctor','careProvider'];
       allow create: if owner(uid) && validProfile() && request.resource.data.id == uid
         && request.resource.data.email == request.auth.token.email
-        && !request.resource.data.keys().hasAny(['availableSince','verifiedAt'])
+        && !request.resource.data.keys().hasAny(['availableSince','verifiedAt','inPersonBooking'])
         && request.resource.data.role in ['patient','doctor','careProvider']
         && request.resource.data.isAdmin == false && request.resource.data.isVerifiedDoctor == false;
       allow update: if (owner(uid) && validProfile() && request.resource.data.diff(resource.data).affectedKeys()
@@ -42,6 +42,7 @@ service cloud.firestore {
         function visit() { return get(/databases/$(database)/documents/appointments/$(aid)).data; }
         allow read: if member(visit());
         allow create: if member(visit()) && visit().status == 'confirmed'
+          && visit().get('type','') != 'in_person'
           && request.time.toMillis() >= visit().startMs - 600000
           && request.time.toMillis() < visit().startMs + 1800000
           && request.resource.data.keys().hasOnly(['senderId','body','sentAt'])

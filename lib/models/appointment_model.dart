@@ -9,7 +9,7 @@ class Appointment {
   final String? doctorPhotoUrl;
   final String doctorSpecialty;
   final DateTime dateTime;
-  final String type; // 'video', 'voice', 'chat'
+  final String type; // 'video', 'voice', 'chat', 'in_person'
   final String status; // 'pending', 'confirmed', 'completed', 'cancelled'
   final String? symptoms;
   final String? notes;

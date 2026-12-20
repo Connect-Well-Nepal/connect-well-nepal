@@ -23,7 +23,7 @@ test('clinic rejects promotion of the production config, anonymous and uninvited
   assert.equal((await create('patient@example.test')(req,env,reply,{action:'book',symptoms:'should not be sent'})).status,400);
   assert.equal(calls,0);
 });
-test('first-release booking rejects audio and video but accepts chat',async()=>{
+test('first-release booking accepts chat and clinic visits without audio or video',async()=>{
   const preview=createClinic({authenticate:async()=>({uid:'p',email:'patient@example.test'}),
     provisioning:async()=>({}),handle:async(_db,_uid,input)=>({type:input.type})});
   const textOnly={...env,CWN_AGORA_FREE_TIER_VERIFIED:'false'};
@@ -33,6 +33,7 @@ test('first-release booking rejects audio and video but accepts chat',async()=>{
     const accepted=await preview(req,textOnly,reply,{action,type:'chat'});
     assert.equal(accepted.status,200);
     assert.equal((await accepted.json()).type,'chat');
+    assert.equal((await preview(req,textOnly,reply,{action,type:'in_person'})).status,200);
   }
 });
 test('only assigned participants get short-lived web/mobile call credentials',async()=>{

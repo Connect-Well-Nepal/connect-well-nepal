@@ -220,7 +220,9 @@ class _VisitCardState extends State<VisitCard> {
         now < start + 1800000 &&
         ['pending', 'confirmed'].contains(status);
     final name = a[doctor ? 'patientName' : 'doctorName'] ?? 'Visit';
-    final join = canJoin(a, now);
+    final inPerson = a['type'] == 'in_person';
+    final location = a['inPersonLocation'];
+    final join = !inPerson && canJoin(a, now);
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 14),
@@ -238,8 +240,10 @@ class _VisitCardState extends State<VisitCard> {
             const SizedBox(height: 12),
             Text(name, style: Theme.of(context).textTheme.titleLarge),
             Text(
-              '${a["type"]} · ${!active && ["pending", "confirmed"].contains(status) && start != null ? "elapsed" : status}',
+              '${inPerson ? "In-person visit" : a["type"]} · ${!active && ["pending", "confirmed"].contains(status) && start != null ? "elapsed" : status}',
             ),
+            if (inPerson && location is Map)
+              Text('${location["name"]} · ${location["address"]}'),
             if (a['consultationFee'] is num)
               Text('Fee · NPR ${a["consultationFee"]}'),
             if ((a['symptoms'] ?? '').isNotEmpty)
@@ -247,7 +251,7 @@ class _VisitCardState extends State<VisitCard> {
                 padding: const EdgeInsets.only(top: 10),
                 child: Text(a['symptoms']),
               ),
-            if (active && status == 'confirmed' && !join)
+            if (!inPerson && active && status == 'confirmed' && !join)
               const Text('Join opens 10 minutes before the visit.'),
             if (busy)
               const LinearProgressIndicator()
@@ -285,7 +289,7 @@ class _VisitCardState extends State<VisitCard> {
                         ),
                       ),
                     ),
-                  if (!demoMode &&
+                  if (!demoMode && !inPerson &&
                       (join ||
                           status == 'completed' ||
                           (status == 'confirmed' && !active)))
