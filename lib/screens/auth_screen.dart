@@ -1,4 +1,6 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../services/visits.dart' show clinicPreview;
 import 'package:provider/provider.dart';
 import 'package:connect_well_nepal/providers/app_provider.dart';
 import 'package:connect_well_nepal/models/user_model.dart';
@@ -85,11 +87,29 @@ class _AuthScreenState extends State<AuthScreen>
       );
 
       if (mounted && success) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const MainScreen()),
-        );
+        final invited = appProvider.currentUser;
+        if (clinicPreview && invited != null &&
+            FirebaseAuth.instance.currentUser?.emailVerified != true) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (_) => VerificationScreen(
+                email: invited.email,
+                role: invited.role,
+                inviteOnly: true,
+              ),
+            ),
+          );
+        } else {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const MainScreen()),
+          );
+        }
       } else if (mounted) {
-        _showErrorSnackBar('Login failed. Please check your credentials.');
+        _showErrorSnackBar(
+          clinicPreview
+              ? 'Could not sign in. Use your invited email or reset your password.'
+              : 'Login failed. Please check your credentials.',
+        );
       }
     } else {
       // Signup flow - initiate verification
@@ -886,102 +906,109 @@ class _AuthScreenState extends State<AuthScreen>
 
                             SizedBox(height: _isLogin ? 20 : 14),
 
-                            // OR Divider
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Container(
-                                    height: 1,
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          Colors.transparent,
-                                          isDark
-                                              ? Colors.white30
-                                              : AppColors.dividerGray,
-                                        ],
+                            if (clinicPreview)
+                              const Text(
+                                'Accounts are by invitation. Using your account for the first time? Tap Forgot Password to set your password.',
+                                textAlign: TextAlign.center,
+                              )
+                            else ...[
+                              // OR Divider
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Container(
+                                      height: 1,
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            Colors.transparent,
+                                            isDark
+                                                ? Colors.white30
+                                                : AppColors.dividerGray,
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                                Container(
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? Colors.white.withValues(alpha: 0.1)
-                                        : AppColors.backgroundOffWhite,
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    'or continue with',
-                                    style: TextStyle(
-                                      fontSize: 12,
+                                  Container(
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
                                       color: isDark
-                                          ? Colors.white60
-                                          : AppColors.textSecondary,
-                                      fontWeight: FontWeight.w500,
+                                          ? Colors.white.withValues(alpha: 0.1)
+                                          : AppColors.backgroundOffWhite,
+                                      borderRadius: BorderRadius.circular(20),
                                     ),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Container(
-                                    height: 1,
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          isDark
-                                              ? Colors.white30
-                                              : AppColors.dividerGray,
-                                          Colors.transparent,
-                                        ],
+                                    child: Text(
+                                      'or continue with',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: isDark
+                                            ? Colors.white60
+                                            : AppColors.textSecondary,
+                                        fontWeight: FontWeight.w500,
                                       ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-
-                            SizedBox(height: _isLogin ? 20 : 14),
-
-                            // Google Sign-In Button
-                            _buildGoogleSignInButton(isDark),
-
-                            SizedBox(height: _isLogin ? 16 : 12),
-
-                            // Toggle Login/Signup
-                            Wrap(
-                              alignment: WrapAlignment.center,
-                              children: [
-                                Text(
-                                  _isLogin
-                                      ? "Don't have an account? "
-                                      : 'Already have an account? ',
-                                  style: TextStyle(
-                                    fontSize: _isLogin ? 14 : 13,
-                                    color: isDark
-                                        ? Colors.white70
-                                        : AppColors.textSecondary,
+                                  Expanded(
+                                    child: Container(
+                                      height: 1,
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            isDark
+                                                ? Colors.white30
+                                                : AppColors.dividerGray,
+                                            Colors.transparent,
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                                GestureDetector(
-                                  onTap: _toggleMode,
-                                  child: Text(
-                                    _isLogin ? 'Sign Up' : 'Sign In',
+                                ],
+                              ),
+
+                              SizedBox(height: _isLogin ? 20 : 14),
+
+                              // Google Sign-In Button
+                              _buildGoogleSignInButton(isDark),
+
+                              SizedBox(height: _isLogin ? 16 : 12),
+
+                              // Toggle Login/Signup
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  Text(
+                                    _isLogin
+                                        ? "Don't have an account? "
+                                        : 'Already have an account? ',
                                     style: TextStyle(
                                       fontSize: _isLogin ? 14 : 13,
-                                      color: AppColors.secondaryCrimsonRed,
-                                      fontWeight: FontWeight.bold,
+                                      color: isDark
+                                          ? Colors.white70
+                                          : AppColors.textSecondary,
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
+                                  GestureDetector(
+                                    onTap: _toggleMode,
+                                    child: Text(
+                                      _isLogin ? 'Sign Up' : 'Sign In',
+                                      style: TextStyle(
+                                        fontSize: _isLogin ? 14 : 13,
+                                        color: AppColors.secondaryCrimsonRed,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -991,42 +1018,43 @@ class _AuthScreenState extends State<AuthScreen>
                   SizedBox(height: _isLogin ? 20 : 14),
 
                   // Continue as Guest
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: _isLogin ? 12 : 10,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(30),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.3),
-                        width: 1,
+                  if (!clinicPreview)
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: _isLogin ? 12 : 10,
                       ),
-                    ),
-                    child: InkWell(
-                      onTap: _continueAsGuest,
-                      borderRadius: BorderRadius.circular(30),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Continue as Guest',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.9),
-                              fontSize: _isLogin ? 15 : 14,
-                              fontWeight: FontWeight.w500,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(30),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.3),
+                          width: 1,
+                        ),
+                      ),
+                      child: InkWell(
+                        onTap: _continueAsGuest,
+                        borderRadius: BorderRadius.circular(30),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Continue as Guest',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                fontSize: _isLogin ? 15 : 14,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Icon(
-                            Icons.arrow_forward_rounded,
-                            color: Colors.white.withValues(alpha: 0.9),
-                            size: _isLogin ? 18 : 16,
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              color: Colors.white.withValues(alpha: 0.9),
+                              size: _isLogin ? 18 : 16,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
 
                   const SizedBox(height: 22),
                 ],

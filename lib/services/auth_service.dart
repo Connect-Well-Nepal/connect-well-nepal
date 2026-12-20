@@ -1,3 +1,4 @@
+import 'visits.dart' show clinicPreview;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter/foundation.dart';
@@ -110,7 +111,12 @@ class AuthService {
       }
 
       final profile = await _dbService.getUser(credential.user!.uid);
-      if (profile == null) return AuthResult.failure('Cannot load profile.');
+      if (profile == null) {
+        if (clinicPreview) await _auth.signOut();
+        return AuthResult.failure(
+          clinicPreview ? 'Your account does not have an invitation.' : 'Cannot load profile.',
+        );
+      }
       return AuthResult.success(profile);
     } on FirebaseAuthException catch (e) {
       return AuthResult.failure(_getErrorMessage(e.code));

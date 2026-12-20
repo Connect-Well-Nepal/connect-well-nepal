@@ -1,3 +1,6 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'verification_screen.dart';
+import '../services/visits.dart' show clinicPreview;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:connect_well_nepal/utils/colors.dart';
@@ -63,6 +66,21 @@ class _SplashScreenState extends State<SplashScreen>
     await context.read<AppProvider>().refreshUser();
     if (mounted) {
       final appProvider = context.read<AppProvider>();
+
+      final invited = appProvider.currentUser;
+      if (clinicPreview && invited != null &&
+          FirebaseAuth.instance.currentUser?.emailVerified != true) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => VerificationScreen(
+              email: invited.email,
+              role: invited.role,
+              inviteOnly: true,
+            ),
+          ),
+        );
+        return;
+      }
 
       // Check if user is already logged in
       if (appProvider.isLoggedIn) {

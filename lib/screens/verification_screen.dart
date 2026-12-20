@@ -9,10 +9,12 @@ import 'auth_screen.dart';
 class VerificationScreen extends StatefulWidget {
   final String email;
   final UserRole role;
+  final bool inviteOnly;
   const VerificationScreen({
     super.key,
     required this.email,
     required this.role,
+    this.inviteOnly = false,
   });
   @override
   State<VerificationScreen> createState() => _Verify();
@@ -71,7 +73,9 @@ class _Verify extends State<VerificationScreen> {
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             Text(
-              'Open the verification link sent to ${widget.email}.',
+              widget.inviteOnly
+                  ? 'Send a verification link to ${widget.email}, then open it to continue.'
+                  : 'Open the verification link sent to ${widget.email}.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 18),
@@ -81,7 +85,7 @@ class _Verify extends State<VerificationScreen> {
             ),
             TextButton(
               onPressed: busy ? null : () => check(true),
-              child: const Text('Resend link'),
+              child: Text(widget.inviteOnly ? 'Send verification link' : 'Resend link'),
             ),
             Text(message),
             TextButton(
