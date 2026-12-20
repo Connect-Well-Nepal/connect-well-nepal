@@ -20,9 +20,7 @@ class AppointmentsScreen extends StatefulWidget {
 class _AppointmentsState extends State<AppointmentsScreen> {
   bool get clinician => widget.user.isHealthcareProfessional;
   bool history = false;
-  late final stream = Visits.appointments
-      .where(clinician ? 'doctorId' : 'patientId', isEqualTo: widget.user.id)
-      .snapshots();
+  late final stream = Visits.forUser(widget.user.id, clinician);
   late final Timer timer;
   @override
   void initState() {
@@ -42,8 +40,7 @@ class _AppointmentsState extends State<AppointmentsScreen> {
     builder: (context, s) {
       final now = nowMs;
       final items = <Data>[];
-      for (final doc in s.data?.docs ?? []) {
-        final a = <String, dynamic>{...doc.data(), 'id': doc.id};
+      for (final a in s.data ?? <Data>[]) {
         final past =
             ['completed', 'cancelled'].contains(a['status']) ||
             a['startMs'] == null ||
@@ -84,7 +81,7 @@ class _AppointmentsState extends State<AppointmentsScreen> {
                   icon: const Icon(Icons.add),
                   label: const Text('Book a visit'),
                 )
-              else
+              else if (!demoMode)
                 OutlinedButton.icon(
                   onPressed: () => Navigator.push(
                     context,
@@ -288,9 +285,10 @@ class _VisitCardState extends State<VisitCard> {
                         ),
                       ),
                     ),
-                  if (join ||
-                      status == 'completed' ||
-                      (status == 'confirmed' && !active))
+                  if (!demoMode &&
+                      (join ||
+                          status == 'completed' ||
+                          (status == 'confirmed' && !active)))
                     OutlinedButton(
                       onPressed: () => Navigator.push(
                         context,

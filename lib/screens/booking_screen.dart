@@ -274,7 +274,7 @@ class _BookingState extends State<BookingScreen> {
               const Divider(height: 40),
               Wrap(
                 spacing: 8,
-                children: ['video', 'voice', 'chat']
+                children: ['video', 'voice', if (!demoMode) 'chat']
                     .map(
                       (key) => ChoiceChip(
                         label: Text(
@@ -291,15 +291,16 @@ class _BookingState extends State<BookingScreen> {
                     .toList(),
               ),
               const SizedBox(height: 20),
-              TextField(
-                controller: notes,
-                maxLines: 3,
-                maxLength: 1500,
-                decoration: const InputDecoration(
-                  labelText: 'Reason for visit (optional)',
-                  border: OutlineInputBorder(),
+              if (!demoMode)
+                TextField(
+                  controller: notes,
+                  maxLines: 3,
+                  maxLength: 1500,
+                  decoration: const InputDecoration(
+                    labelText: 'Reason for visit (optional)',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-              ),
               Text(
                 widget.existing == null
                     ? 'Your clinician will confirm the time.'

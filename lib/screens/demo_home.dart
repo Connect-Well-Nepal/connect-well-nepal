@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+import '../models/user_model.dart';
+import 'appointment_screen.dart';
+import 'booking_screen.dart';
+
+class DemoHome extends StatefulWidget {
+  const DemoHome({super.key});
+
+  @override
+  State<DemoHome> createState() => _DemoHomeState();
+}
+
+class _DemoHomeState extends State<DemoHome> {
+  int page = 0;
+  final patient = UserModel(
+    id: 'demo-patient',
+    name: 'Asha Demo',
+    email: 'patient@example.invalid',
+  );
+  final clinician = UserModel(
+    id: 'demo-doctor',
+    name: 'Dr. Priya Demo',
+    email: 'clinician@example.invalid',
+    role: UserRole.doctor,
+    isVerifiedDoctor: true,
+  );
+
+  void select(int tab) => setState(() => page = tab);
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Connect Well Nepal')),
+    body: Column(
+      children: [
+        const Padding(
+          padding: EdgeInsets.all(12),
+          child: Text(
+            'Demo only · Fictional data. Nothing is saved or sent. Calls are simulated.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: switch (page) {
+                0 => Directory(booked: () => select(1)),
+                1 => AppointmentsScreen(
+                  key: const ValueKey('patient'),
+                  user: patient,
+                  book: () => select(0),
+                ),
+                _ => AppointmentsScreen(
+                  key: const ValueKey('clinician'),
+                  user: clinician,
+                  book: () => select(0),
+                ),
+              },
+            ),
+          ),
+        ),
+      ],
+    ),
+    bottomNavigationBar: NavigationBar(
+      selectedIndex: page,
+      onDestinationSelected: select,
+      destinations: const [
+        NavigationDestination(
+          icon: Icon(Icons.search),
+          label: 'Find a clinician',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.calendar_month),
+          label: 'Patient visits',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.medical_services),
+          label: 'Clinician view',
+        ),
+      ],
+    ),
+  );
+}

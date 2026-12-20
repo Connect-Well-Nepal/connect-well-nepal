@@ -38,6 +38,10 @@ class _CallState extends State<VideoCallScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    if (demoMode) {
+      ready = true;
+      return;
+    }
     WidgetsBinding.instance.addObserver(this);
     changes = Visits.appointments.doc(widget.visit['id']).snapshots().listen((
       doc,
@@ -170,6 +174,10 @@ class _CallState extends State<VideoCallScreen> with WidgetsBindingObserver {
   }
 
   Future<void> join() async {
+    if (demoMode) {
+      redraw(() => joined = true);
+      return;
+    }
     if (joining || joined || closed) return;
     redraw(() => joining = true);
     try {
@@ -238,8 +246,10 @@ class _CallState extends State<VideoCallScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    stop(null);
+    if (!demoMode) {
+      WidgetsBinding.instance.removeObserver(this);
+      stop(null);
+    }
     super.dispose();
   }
 
@@ -283,18 +293,22 @@ class _CallState extends State<VideoCallScreen> with WidgetsBindingObserver {
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(
-                          error ??
-                              (!ready
-                                  ? 'Preparing devices…'
-                                  : joining
-                                  ? 'Connecting…'
-                                  : !joined
-                                  ? 'Audio visit · Your microphone is not shared yet.'
-                                  : peer == null
-                                  ? 'Waiting for ${widget.name}…'
-                                  : video
-                                  ? 'Camera off'
-                                  : 'Connected to ${widget.name}'),
+                          demoMode
+                              ? (joined
+                                    ? 'Simulated visit · No media is shared'
+                                    : 'Demo preview · No camera or microphone access')
+                              : error ??
+                                    (!ready
+                                        ? 'Preparing devices…'
+                                        : joining
+                                        ? 'Connecting…'
+                                        : !joined
+                                        ? 'Audio visit · Your microphone is not shared yet.'
+                                        : peer == null
+                                        ? 'Waiting for ${widget.name}…'
+                                        : video
+                                        ? 'Camera off'
+                                        : 'Connected to ${widget.name}'),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,
@@ -343,7 +357,7 @@ class _CallState extends State<VideoCallScreen> with WidgetsBindingObserver {
                       tooltip: muted ? 'Unmute' : 'Mute',
                       icon: Icon(muted ? Icons.mic_off : Icons.mic),
                       onPressed: () => control(() async {
-                        await rtc!.muteLocalAudioStream(!muted);
+                        if (!demoMode) await rtc!.muteLocalAudioStream(!muted);
                         redraw(() => muted = !muted);
                       }),
                     ),
@@ -352,11 +366,16 @@ class _CallState extends State<VideoCallScreen> with WidgetsBindingObserver {
                       tooltip: hidden ? 'Start camera' : 'Stop camera',
                       icon: Icon(hidden ? Icons.videocam_off : Icons.videocam),
                       onPressed: () => control(() async {
-                        await rtc!.enableLocalVideo(hidden);
+                        if (!demoMode) await rtc!.enableLocalVideo(hidden);
                         redraw(() => hidden = !hidden);
                       }),
                     ),
-                  if (ready && video && !kIsWeb && !closed && !hidden)
+                  if (!demoMode &&
+                      ready &&
+                      video &&
+                      !kIsWeb &&
+                      !closed &&
+                      !hidden)
                     IconButton.filled(
                       tooltip: 'Switch camera',
                       icon: const Icon(Icons.cameraswitch_outlined),

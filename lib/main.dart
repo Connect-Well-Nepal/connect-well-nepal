@@ -1,4 +1,5 @@
 import 'services/visits.dart';
+import 'screens/demo_home.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import "package:firebase_auth/firebase_auth.dart";
@@ -22,6 +23,11 @@ import 'package:timezone/data/latest_all.dart' as tz;
 /// - Global app configuration
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  if (demoMode) {
+    runApp(const ConnectWellNepalApp());
+    return;
+  }
 
   // Initialize timezone data for notifications
   tz.initializeTimeZones();
@@ -90,6 +96,14 @@ class ConnectWellNepalApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (demoMode) {
+      return MaterialApp(
+        title: 'Connect Well Nepal Demo',
+        debugShowCheckedModeBanner: false,
+        theme: _buildLightTheme(),
+        home: const DemoHome(),
+      );
+    }
     return Consumer<AppProvider>(
       builder: (context, appProvider, child) {
         return MaterialApp(
