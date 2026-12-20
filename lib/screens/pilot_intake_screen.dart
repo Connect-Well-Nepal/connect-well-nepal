@@ -87,8 +87,9 @@ class _PilotIntakeState extends State<PilotIntake> {
     } on FormatException catch (e) {
       if (mounted) setState(() => error = e.message);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => error = 'Could not connect. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
