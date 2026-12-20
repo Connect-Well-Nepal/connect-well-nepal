@@ -1,0 +1,12 @@
+{
+  "name": "cwn-clinic-staging",
+  "main": "clinic-worker.mjs",
+  "compatibility_date": "2026-12-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "CLINIC_FIREBASE_PROJECT": "connect-well-nepal-staging",
+    "ALLOWED_ORIGINS": ""
+  }
+}
