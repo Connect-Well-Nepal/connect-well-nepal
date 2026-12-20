@@ -23,6 +23,18 @@ test('clinic rejects promotion of the production config, anonymous and uninvited
   assert.equal((await create('patient@example.test')(req,env,reply,{action:'book',symptoms:'should not be sent'})).status,400);
   assert.equal(calls,0);
 });
+test('first-release booking rejects audio and video but accepts chat',async()=>{
+  const preview=createClinic({authenticate:async()=>({uid:'p',email:'patient@example.test'}),
+    provisioning:async()=>({}),handle:async(_db,_uid,input)=>({type:input.type})});
+  const textOnly={...env,CWN_AGORA_FREE_TIER_VERIFIED:'false'};
+  for (const action of ['book','reschedule']) {
+    assert.equal((await preview(req,textOnly,reply,{action,type:'video'})).status,400);
+    assert.equal((await preview(req,textOnly,reply,{action,type:'voice'})).status,400);
+    const accepted=await preview(req,textOnly,reply,{action,type:'chat'});
+    assert.equal(accepted.status,200);
+    assert.equal((await accepted.json()).type,'chat');
+  }
+});
 test('only assigned participants get short-lived web/mobile call credentials',async()=>{
   const a={doctorId:'d',patientId:'p',date:'2026-12-20',status:'confirmed',type:'video',startMs:Date.now(),room:'test-only-room'};
   const db={collection:(name)=>({doc:(id)=>({id,name})}),runTransaction:(fn)=>fn({

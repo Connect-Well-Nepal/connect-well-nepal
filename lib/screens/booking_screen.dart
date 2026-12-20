@@ -155,7 +155,7 @@ class BookingScreen extends StatefulWidget {
 
 class _BookingState extends State<BookingScreen> {
   late String date = widget.existing?['date'] ?? day(nowMs);
-  late String type = widget.existing?['type'] ?? 'video';
+  late String type = clinicPreview ? 'chat' : widget.existing?['type'] ?? 'video';
   late final notes = TextEditingController(text: widget.existing?['symptoms']);
   int? selected;
   bool busy = false;
@@ -274,7 +274,7 @@ class _BookingState extends State<BookingScreen> {
               const Divider(height: 40),
               Wrap(
                 spacing: 8,
-                children: ['video', 'voice', if (!demoMode) 'chat']
+                children: [if (!clinicPreview) ...['video', 'voice'], if (!demoMode) 'chat']
                     .map(
                       (key) => ChoiceChip(
                         label: Text(

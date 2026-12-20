@@ -270,7 +270,7 @@ class _VisitCardState extends State<VisitCard> {
                       icon: const Icon(Icons.notifications_none),
                       label: const Text('Remind me'),
                     ),
-                  if (join && a['type'] != 'chat')
+                  if (!clinicPreview && join && a['type'] != 'chat')
                     FilledButton.icon(
                       icon: Icon(
                         a['type'] == 'voice' ? Icons.call : Icons.videocam,
