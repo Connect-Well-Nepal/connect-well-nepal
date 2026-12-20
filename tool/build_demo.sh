@@ -9,6 +9,6 @@ p = Path('build/web/index.html')
 s = p.read_text()
 s = '\n'.join(line for line in s.splitlines() if 'download.agora.io' not in line)
 s = s.replace('<head>', '<head>\n  <meta name="robots" content="noindex,nofollow">', 1)
-s = s.replace('<title>Connect Well Nepal - Your Telehealth Partner</title>', '<title>Connect Well Nepal Demo</title>')
+s = s.replace('<title>Connect Well Nepal - Your Telehealth Partner</title>', '<title>ConnectWell Nepal | Early Access</title>')
 p.write_text(s+'\n')
 PYTHON

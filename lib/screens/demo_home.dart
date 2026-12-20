@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/user_model.dart';
 import 'appointment_screen.dart';
 import 'booking_screen.dart';
+import 'pilot_resources_screen.dart';
 
 class DemoHome extends StatefulWidget {
   const DemoHome({super.key});
@@ -11,7 +12,7 @@ class DemoHome extends StatefulWidget {
 }
 
 class _DemoHomeState extends State<DemoHome> {
-  int page = 0;
+  int page = 3;
   final patient = UserModel(
     id: 'demo-patient',
     name: 'Asha Demo',
@@ -32,10 +33,10 @@ class _DemoHomeState extends State<DemoHome> {
     appBar: AppBar(title: const Text('Connect Well Nepal')),
     body: Column(
       children: [
-        const Padding(
+        if (page != 3) const Padding(
           padding: EdgeInsets.all(12),
           child: Text(
-            'Demo only · Fictional data. Nothing is saved or sent. Calls are simulated.',
+            'Practice only. Appointments are fictional and calls are simulated.',
             textAlign: TextAlign.center,
           ),
         ),
@@ -50,11 +51,12 @@ class _DemoHomeState extends State<DemoHome> {
                   user: patient,
                   book: () => select(0),
                 ),
-                _ => AppointmentsScreen(
+                2 => AppointmentsScreen(
                   key: const ValueKey('clinician'),
                   user: clinician,
                   book: () => select(0),
                 ),
+                _ => PilotResourcesScreen(openPractice: () => select(0)),
               },
             ),
           ),
@@ -67,15 +69,19 @@ class _DemoHomeState extends State<DemoHome> {
       destinations: const [
         NavigationDestination(
           icon: Icon(Icons.search),
-          label: 'Find a clinician',
+          label: 'Practice',
         ),
         NavigationDestination(
           icon: Icon(Icons.calendar_month),
-          label: 'Patient visits',
+          label: 'Visits',
         ),
         NavigationDestination(
           icon: Icon(Icons.medical_services),
-          label: 'Clinician view',
+          label: 'Clinician',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.menu_book_outlined),
+          label: 'Resources',
         ),
       ],
     ),

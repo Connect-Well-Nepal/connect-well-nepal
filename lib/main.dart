@@ -98,7 +98,7 @@ class ConnectWellNepalApp extends StatelessWidget {
   Widget build(BuildContext context) {
     if (demoMode) {
       return MaterialApp(
-        title: 'Connect Well Nepal Demo',
+        title: 'ConnectWell Nepal | Early Access',
         debugShowCheckedModeBanner: false,
         theme: _buildLightTheme(),
         home: const DemoHome(),
