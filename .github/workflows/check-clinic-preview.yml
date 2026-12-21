@@ -32,7 +32,21 @@ jobs:
           flutter pub get --enforce-lockfile
           flutter analyze --no-pub
           flutter test --no-pub test/pilot_intake_test.dart test/widget_test.dart
-          flutter build web --no-pub --dart-define=CWN_CLINIC_PREVIEW=true
+          flutter build web --no-pub --dart-define=CWN_CLINIC_PREVIEW=true \
+            --dart-define=FIREBASE_PROJECT_ID=connect-well-nepal-staging \
+            --dart-define=FIREBASE_AUTH_DOMAIN=connect-well-nepal-staging.firebaseapp.com \
+            --dart-define=FIREBASE_SENDER_ID=120208277896 \
+            --dart-define=FIREBASE_APP_ID=1:120208277896:web:c98cae34917c49cf7f7a3d \
+            --dart-define=FIREBASE_BUCKET=connect-well-nepal-staging.firebasestorage.app \
+            --dart-define=FIREBASE_API_KEY=AIzaSyBeaeH5rUX2lJ_6SJ7arhg6QRD36iCyPQo
+          grep -Fq 'connect-well-nepal-staging.firebaseapp.com' build/web/main.dart.js
+      - name: Retain the staging web build for a separate deployment
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: clinic-invite-staging-web
+          path: build/web
+          if-no-files-found: error
+          retention-days: 4
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 25
