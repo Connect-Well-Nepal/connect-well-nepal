@@ -8,6 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../providers/app_provider.dart';
 import 'appointment_screen.dart';
 import 'booking_screen.dart';
+import 'category_screen.dart';
 import 'resources_screen.dart';
 import 'profile_screen.dart';
 import 'all_healthcare_screen.dart';
@@ -28,7 +29,8 @@ class _MainState extends State<MainScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final user = context.watch<AppProvider>().currentUser;
-    if (kIsWeb ||
+    if (authOnlyPreview ||
+        kIsWeb ||
         user == null ||
         user.isGuest ||
         reminders != null ||
@@ -71,7 +73,12 @@ class _MainState extends State<MainScreen> {
       return DoctorRegistrationScreen(role: user.role);
     }
     final wide = MediaQuery.sizeOf(context).width >= 840;
-    final pages = <Widget>[
+    final pages = authOnlyPreview ? <Widget>[
+      _PreviewHome(name: context.read<AppProvider>().displayName,
+        openLibrary: () => setState(() => index = 1)),
+      const ResourcesScreen(),
+      const ProfileScreen(),
+    ] : <Widget>[
       if (user.isGuest)
         Center(
           child: FilledButton(
@@ -98,7 +105,11 @@ class _MainState extends State<MainScreen> {
       const ResourcesScreen(),
       if (!user.isGuest) const ProfileScreen(),
     ];
-    final tabs = [
+    final tabs = authOnlyPreview ? [
+      (Icons.home_outlined, 'Home'),
+      (Icons.menu_book_outlined, 'Library'),
+      (Icons.person_outline, 'Profile'),
+    ] : [
       (Icons.calendar_today_outlined, 'Visits'),
       if (!doctor && !user.isGuest)
         (Icons.person_search_outlined, 'Clinicians'),
@@ -108,13 +119,30 @@ class _MainState extends State<MainScreen> {
     void select(int i) => setState(() => index = i);
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Connect Well Nepal',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+        title: Row(
+          children: [
+            if (authOnlyPreview) ...[
+              Image.asset(
+                'assets/logos/logo_icon.png',
+                key: const ValueKey('connectwell-logo'),
+                width: 32,
+                height: 32,
+                excludeFromSemantics: true,
+              ),
+              const SizedBox(width: 10),
+            ],
+            const Flexible(
+              child: Text(
+                'Connect Well Nepal',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
         ),
         centerTitle: false,
         actions: [
-          IconButton(
+          if (!authOnlyPreview) IconButton(
             tooltip: 'Nearby facilities',
             onPressed: () => Navigator.push(
               context,
@@ -162,6 +190,95 @@ class _MainState extends State<MainScreen> {
                   NavigationDestination(icon: Icon(t.$1), label: t.$2),
               ],
             ),
+    );
+  }
+}
+
+class _PreviewHome extends StatelessWidget {
+  const _PreviewHome({required this.name, required this.openLibrary});
+  final String name;
+  final VoidCallback openLibrary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    void category(String name) {
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => CategoryScreen(category: name),
+      ));
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+      children: [
+        Text('Welcome, $name', style: theme.textTheme.headlineSmall),
+        const SizedBox(height: 6),
+        const Text('How can we help you today?'),
+        const SizedBox(height: 20),
+        Card(
+          color: theme.colorScheme.primaryContainer,
+          child: ListTile(
+            leading: const Icon(Icons.spa_outlined),
+            title: const Text('Self-Care Hub'),
+            subtitle: const Text('Explore health and wellness resources'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: openLibrary,
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text('Quick Self-Care', style: theme.textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ActionChip(
+              avatar: const Icon(Icons.self_improvement),
+              label: const Text('Meditation'),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Mindful breathing'),
+                  content: const Text(
+                    'Sit comfortably and notice your breathing. Let each breath '
+                    'come naturally. If your mind wanders, gently bring your '
+                    'attention back to the next breath.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text('Done'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            ActionChip(
+              avatar: const Icon(Icons.fitness_center),
+              label: const Text('Exercise'),
+              onPressed: () => category('Fitness & Exercise'),
+            ),
+            ActionChip(
+              avatar: const Icon(Icons.restaurant_outlined),
+              label: const Text('Nutrition'),
+              onPressed: () => category('Nutrition'),
+            ),
+            ActionChip(
+              avatar: const Icon(Icons.psychology_outlined),
+              label: const Text('Mental Health'),
+              onPressed: () => category('Mental Wellness'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.calendar_today_outlined),
+            title: Text('Appointments and chat'),
+            subtitle: Text('Not available in this test yet.'),
+          ),
+        ),
+      ],
     );
   }
 }
