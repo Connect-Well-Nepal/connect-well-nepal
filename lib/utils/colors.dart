@@ -13,16 +13,16 @@ class AppColors {
   
   // Secondary Color - Crimson Red (Nepal Red)
   // Used for accents, important CTAs, and complementary elements
-  static const Color secondaryCrimsonRed = Color(0xFFDC143C);
+  static const Color secondaryCrimsonRed = Color(0xFFAE173B);
   
   // Background Colors
   static const Color backgroundWhite = Color(0xFFFFFFFF);
-  static const Color backgroundOffWhite = Color(0xFFF8F9FA);
+  static const Color backgroundOffWhite = Color(0xFFF4F7FC);
   
   // Additional Utility Colors
-  static const Color textPrimary = Color(0xFF212529);
-  static const Color textSecondary = Color(0xFF6C757D);
-  static const Color dividerGray = Color(0xFFDEE2E6);
+  static const Color textPrimary = Color(0xFF243044);
+  static const Color textSecondary = Color(0xFF4E5A70);
+  static const Color dividerGray = Color(0xFFDBE2EC);
   static const Color successGreen = Color(0xFF28A745);
   
   // Private constructor to prevent instantiation

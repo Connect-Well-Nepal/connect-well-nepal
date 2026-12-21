@@ -152,6 +152,7 @@ class ConnectWellNepalApp extends StatelessWidget {
     return ThemeData(
       // Enable Material Design 3
       useMaterial3: true,
+      fontFamily: 'Google Sans',
 
       brightness: Brightness.light,
 
@@ -250,6 +251,7 @@ class ConnectWellNepalApp extends StatelessWidget {
     return ThemeData(
       // Enable Material Design 3
       useMaterial3: true,
+      fontFamily: 'Google Sans',
 
       brightness: Brightness.dark,
 

@@ -88,6 +88,8 @@ function nextStatus(visit, uid, action, now) {
   const doctor = visit.doctorId === uid;
   const patient = visit.patientId === uid;
   const open = ["pending", "confirmed"].includes(visit.status);
+  if (action === "decline" && doctor && visit.status === "pending" && now < visit.startMs)
+    return "declined";
   if (
     action === "cancel" &&
     (doctor || patient) &&
@@ -313,7 +315,7 @@ async function handle(db, uid, data, config = {}) {
       for (const list of [a, b]) list.push({ id: ref.id, startMs });
     } else {
       const status = nextStatus(visit, uid, action, now);
-      if (status === "cancelled") await release();
+      if (status === "cancelled" || status === "declined") await release();
       tx.update(ref, { status, updatedAt: new Date(now).toISOString() });
     }
     for (const [path, entries] of writes) tx.set(db.doc(path), { entries });

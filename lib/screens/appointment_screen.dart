@@ -42,7 +42,7 @@ class _AppointmentsState extends State<AppointmentsScreen> {
       final items = <Data>[];
       for (final a in s.data ?? <Data>[]) {
         final past =
-            ['completed', 'cancelled'].contains(a['status']) ||
+            ['completed', 'cancelled', 'declined'].contains(a['status']) ||
             a['startMs'] == null ||
             now >= a['startMs'] + 1800000;
         if (past == history) items.add(a);
@@ -167,18 +167,20 @@ class _VisitCardState extends State<VisitCard> {
 
   Future<void> act(String action, [int? rating]) async {
     if (busy) return;
-    if (['cancel', 'complete'].contains(action)) {
+    if (['cancel', 'decline', 'complete'].contains(action)) {
       final yes = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
           title: Text(
             action == 'cancel'
                 ? 'Cancel this visit?'
+                : action == 'decline'
+                ? 'Decline this request?'
                 : 'Mark this visit complete?',
           ),
-          content: const Text(
-            'This will close the consultation for both people.',
-          ),
+          content: Text(action == 'decline'
+              ? 'The patient will see that you declined, and the time slot will reopen.'
+              : 'This will close the consultation for both people.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c, false),
@@ -223,6 +225,7 @@ class _VisitCardState extends State<VisitCard> {
     final inPerson = a['type'] == 'in_person';
     final location = a['inPersonLocation'];
     final join = !inPerson && canJoin(a, now);
+    final canDecline = doctor && status == 'pending' && start != null && now < start;
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 14),
@@ -240,7 +243,7 @@ class _VisitCardState extends State<VisitCard> {
             const SizedBox(height: 12),
             Text(name, style: Theme.of(context).textTheme.titleLarge),
             Text(
-              '${inPerson ? "In-person visit" : a["type"]} · ${!active && ["pending", "confirmed"].contains(status) && start != null ? "elapsed" : status}',
+              '${inPerson ? "In-person visit" : a["type"]} · ${!active && ["pending", "confirmed"].contains(status) && start != null ? "elapsed" : status == 'declined' ? 'Declined' : status}',
             ),
             if (inPerson && location is Map)
               Text('${location["name"]} · ${location["address"]}'),
@@ -326,9 +329,9 @@ class _VisitCardState extends State<VisitCard> {
                     ),
                   if (active)
                     TextButton(
-                      onPressed: () => act('cancel'),
+                      onPressed: () => act(canDecline ? 'decline' : 'cancel'),
                       child: Text(
-                        doctor && status == 'pending' ? 'Decline' : 'Cancel',
+                        canDecline ? 'Decline' : 'Cancel',
                       ),
                     ),
                   if (!doctor && status == 'completed' && a['rating'] == null)

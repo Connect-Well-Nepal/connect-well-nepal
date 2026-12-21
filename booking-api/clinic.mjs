@@ -28,7 +28,7 @@ export function createClinic({authenticate=identity, provisioning, handle=visits
     let user;
     try {user=await authenticate(req,project);} catch {return reply(401,{error:'Sign in using a verified test account.'});}
     if (!allow.includes(user.email)) return reply(403,{error:'This account is not on the private test list.'});
-    const actions=['directory','slots','book','reschedule','cancel','confirm','complete','rate','ticket','requestDeletion'];
+    const actions=['directory','slots','book','reschedule','cancel','decline','confirm','complete','rate','ticket','requestDeletion'];
     if (!actions.includes(input.action)) return reply(400,{error:'Unknown visit action.'});
     if (input.symptoms?.length) return reply(400,{error:'Do not enter medical information in this preview.'});
     const enabled=env.CWN_AGORA_FREE_TIER_VERIFIED==='true' &&

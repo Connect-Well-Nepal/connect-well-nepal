@@ -172,7 +172,7 @@ class Appointment {
 
   /// Check if appointment is upcoming
   bool get isUpcoming {
-    if (status == 'cancelled' || status == 'completed') {
+    if (status == 'cancelled' || status == 'declined' || status == 'completed') {
       return false;
     }
     return dateTime.isAfter(DateTime.now());
@@ -182,7 +182,7 @@ class Appointment {
   bool get isPast {
     return dateTime.isBefore(DateTime.now()) || 
            status == 'completed' || 
-           status == 'cancelled';
+           status == 'cancelled' || status == 'declined';
   }
 
   /// Check if appointment is today
