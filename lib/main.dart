@@ -35,7 +35,11 @@ void main() async {
   // Initialize Firebase
   try {
     final options = DefaultFirebaseOptions.currentPlatform;
-    if (clinicPreview) {
+    if (authOnlyPreview) {
+      if (options.projectId != 'connect-well-nepal-staging') {
+        throw StateError('The sign-in preview requires the staging project.');
+      }
+    } else if (clinicPreview) {
       final uri = Uri.parse(Visits.endpoint);
       if (options.projectId == 'connect-well-nepal' ||
           options.projectId == 'demo-connect-well' ||
@@ -121,7 +125,7 @@ class ConnectWellNepalApp extends StatelessWidget {
 
           builder: clinicPreview
               ? (_, child) => Banner(
-                  message: 'Private preview',
+                  message: authOnlyPreview ? 'Sign-in test only' : 'Private preview',
                   location: BannerLocation.topEnd,
                   child: child ?? const SizedBox.shrink(),
                 )
