@@ -68,7 +68,7 @@ class _MainState extends State<MainScreen> {
     }
     final doctor = user.isHealthcareProfessional;
     // Invited preview profiles are read-only. Show the sign-in preview without
-    // asking for professional credentials or marking the provider as verified.
+    // asking for professional credentials. This does not verify a provider.
     if (!authOnlyPreview &&
         doctor &&
         (user.licenseNumber ?? '').isEmpty &&
