@@ -67,7 +67,10 @@ class _MainState extends State<MainScreen> {
       return VerificationScreen(email: user.email, role: user.role);
     }
     final doctor = user.isHealthcareProfessional;
-    if (doctor &&
+    // Invited preview profiles are read-only. Show the sign-in preview without
+    // asking for professional credentials or marking the provider as verified.
+    if (!authOnlyPreview &&
+        doctor &&
         (user.licenseNumber ?? '').isEmpty &&
         !user.isVerifiedDoctor) {
       return DoctorRegistrationScreen(role: user.role);
