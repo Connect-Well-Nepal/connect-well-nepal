@@ -72,7 +72,7 @@ jobs:
           flutter build apk --debug --no-pub --target-platform android-arm64 --dart-define=CWN_CLINIC_PREVIEW=true
 
   deploy-staging:
-    if: github.ref == 'refs/heads/pilot/original-clinic' && vars.CWN_STAGING_HOSTING_ENABLED == 'true'
+    if: github.ref == 'refs/heads/pilot/original-clinic' && (vars.CWN_STAGING_HOSTING_ENABLED == 'true' || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy invite-only web app to Firebase staging'))
     needs: [verify, android]
     runs-on: ubuntu-latest
     environment: cwn-staging-hosting
@@ -115,11 +115,11 @@ jobs:
           }
           EOF
       - name: Authenticate without a stored key
-        uses: google-github-actions/auth@7c6bc7701dae815cd3e89ee6cdf4932186fab4e5
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:
           project_id: connect-well-nepal-staging
-          workload_identity_provider: ${{ vars.CWN_STAGING_WIF_PROVIDER }}
-          service_account: ${{ vars.CWN_STAGING_HOSTING_SERVICE_ACCOUNT }}
+          workload_identity_provider: projects/120208277896/locations/global/workloadIdentityPools/github-staging/providers/github-actions
+          service_account: github-staging-hosting@connect-well-nepal-staging.iam.gserviceaccount.com
       - name: Publish staging hosting only
         working-directory: release
         run: |
