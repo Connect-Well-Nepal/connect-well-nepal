@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 typedef Data = Map<String, dynamic>;
 const demoMode = bool.fromEnvironment('CWN_DEMO');
 const clinicPreview = bool.fromEnvironment('CWN_CLINIC_PREVIEW');
+const authOnlyPreview =
+    clinicPreview && bool.fromEnvironment('CWN_AUTH_ONLY_PREVIEW');
 const zoneOffset = Duration(hours: 5, minutes: 45);
 DateTime nepal(int ms) =>
     DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true).add(zoneOffset);
@@ -36,6 +38,7 @@ class Visits {
       FirebaseFirestore.instance.collection('appointments');
   static Stream<List<Data>> forUser(String uid, bool clinician) {
     if (demoMode) return _DemoVisits.watch();
+    if (authOnlyPreview) return Stream.value(const <Data>[]);
     return appointments
         .where(clinician ? 'doctorId' : 'patientId', isEqualTo: uid)
         .snapshots()
@@ -48,6 +51,9 @@ class Visits {
 
   static Future<Data> request(String action, [Data fields = const {}]) async {
     if (demoMode) return _DemoVisits.request(action, fields);
+    if (authOnlyPreview) {
+      throw const VisitFailure('Booking and chat are not available in this sign-in preview.');
+    }
     try {
       final token = await FirebaseAuth.instance.currentUser?.getIdToken();
       if (token == null) throw const VisitFailure('Sign in to continue.');
