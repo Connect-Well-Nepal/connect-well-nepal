@@ -118,7 +118,7 @@ jobs:
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:
           project_id: connect-well-nepal-staging
-          workload_identity_provider: projects/120208277896/locations/global/workloadIdentityPools/github-staging/providers/github-actions
+          workload_identity_provider: projects/120208277896/locations/global/workloadIdentityPools/github-staging-deploy/providers/github-actions
           service_account: github-staging-hosting@connect-well-nepal-staging.iam.gserviceaccount.com
       - name: Publish staging hosting only
         working-directory: release
