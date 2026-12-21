@@ -70,3 +70,56 @@ jobs:
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
           flutter pub get --enforce-lockfile
           flutter build apk --debug --no-pub --target-platform android-arm64 --dart-define=CWN_CLINIC_PREVIEW=true
+
+  deploy-staging:
+    if: github.ref == 'refs/heads/pilot/original-clinic' && vars.CWN_STAGING_HOSTING_ENABLED == 'true'
+    needs: [verify, android]
+    runs-on: ubuntu-latest
+    environment: cwn-staging-hosting
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: clinic-invite-staging-web
+          path: release/web
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify isolated bundle and prepare hosting-only configuration
+        working-directory: release
+        run: |
+          test -f web/index.html
+          grep -Fq 'connect-well-nepal-staging.firebaseapp.com' web/main.dart.js
+          if grep -Fq 'connect-well-nepal.firebaseapp.com' web/main.dart.js; then
+            echo 'Production origin in staging bundle. Refusing deployment.' >&2
+            exit 1
+          fi
+          cat >firebase.json <<'EOF'
+          {
+            "hosting": {
+              "site":"connect-well-nepal-staging",
+              "public":"web",
+              "rewrites":[{"source":"**","destination":"/index.html"}],
+              "headers":[{"source":"**","headers":[
+                {"key":"X-Robots-Tag","value":"noindex, nofollow"},
+                {"key":"X-Frame-Options","value":"DENY"},
+                {"key":"Referrer-Policy","value":"no-referrer"}
+              ]}]
+            }
+          }
+          EOF
+      - name: Authenticate without a stored key
+        uses: google-github-actions/auth@7c6bc7701dae815cd3e89ee6cdf4932186fab4e5
+        with:
+          project_id: connect-well-nepal-staging
+          workload_identity_provider: ${{ vars.CWN_STAGING_WIF_PROVIDER }}
+          service_account: ${{ vars.CWN_STAGING_HOSTING_SERVICE_ACCOUNT }}
+      - name: Publish staging hosting only
+        working-directory: release
+        run: |
+          npx --yes firebase-tools@15.32.1 deploy --project connect-well-nepal-staging --config firebase.json --only hosting --non-interactive
+          curl --fail --retry 4 --retry-all-errors --silent --show-error https://connect-well-nepal-staging.web.app/main.dart.js -o /tmp/cwn-staging-release.js
+          grep -Fq 'connect-well-nepal-staging.firebaseapp.com' /tmp/cwn-staging-release.js
