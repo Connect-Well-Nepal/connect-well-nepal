@@ -8,7 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../providers/app_provider.dart';
 import 'appointment_screen.dart';
 import 'booking_screen.dart';
-import 'category_screen.dart';
+import 'clinic_home_screen.dart';
 import 'resources_screen.dart';
 import 'profile_screen.dart';
 import 'all_healthcare_screen.dart';
@@ -76,13 +76,29 @@ class _MainState extends State<MainScreen> {
       return DoctorRegistrationScreen(role: user.role);
     }
     final wide = MediaQuery.sizeOf(context).width >= 840;
-    final pages = authOnlyPreview ? <Widget>[
-      _PreviewHome(name: context.read<AppProvider>().displayName,
-        openLibrary: () => setState(() => index = 1)),
-      const ResourcesScreen(),
-      const ProfileScreen(),
-    ] : <Widget>[
-      if (user.isGuest)
+    final patient = !doctor && !user.isGuest;
+    final showHome = authOnlyPreview || patient;
+    final visitsIndex = showHome ? 1 : 0;
+    final libraryIndex = patient && !authOnlyPreview ? 3 : 2;
+    final directoryIndex = 2;
+    final pages = <Widget>[
+      if (showHome)
+        ClinicHomeScreen(
+          name: context.read<AppProvider>().displayName,
+          initials: user.initials,
+          openProfile: () => setState(() => index = libraryIndex + 1),
+          openResources: () => setState(() => index = libraryIndex),
+          openDirectory: patient && !authOnlyPreview
+              ? () => setState(() => index = directoryIndex)
+              : null,
+        ),
+      if (authOnlyPreview)
+        const Center(
+          child: Text(
+            'Appointments and chat are not available in this test yet.',
+          ),
+        )
+      else if (user.isGuest)
         Center(
           child: FilledButton(
             onPressed: () => Navigator.pushReplacement(
@@ -93,68 +109,74 @@ class _MainState extends State<MainScreen> {
           ),
         )
       else
-        AppointmentsScreen(user: user, book: () => setState(() => index = 1)),
-      if (!doctor && !user.isGuest)
+        AppointmentsScreen(
+          user: user,
+          book: () => setState(() => index = patient ? directoryIndex : 1),
+        ),
+      if (patient && !authOnlyPreview)
         Directory(
           booked: () {
-            setState(() => index = 0);
+            setState(() => index = visitsIndex);
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('Request sent. Check Visits for confirmation.'),
+                content: Text(
+                  'Request sent. Check Appointments for confirmation.',
+                ),
               ),
             );
           },
         ),
       const ResourcesScreen(),
-      if (!user.isGuest) const ProfileScreen(),
+      if (authOnlyPreview || !user.isGuest) const ProfileScreen(),
     ];
-    final tabs = authOnlyPreview ? [
-      (Icons.home_outlined, 'Home'),
-      (Icons.menu_book_outlined, 'Library'),
-      (Icons.person_outline, 'Profile'),
-    ] : [
-      (Icons.calendar_today_outlined, 'Visits'),
-      if (!doctor && !user.isGuest)
+    final tabs = [
+      if (showHome) (Icons.home_outlined, 'Home'),
+      (Icons.calendar_today_outlined, showHome ? 'Appointments' : 'Visits'),
+      if (patient && !authOnlyPreview)
         (Icons.person_search_outlined, 'Clinicians'),
-      (Icons.menu_book_outlined, 'Library'),
-      if (!user.isGuest) (Icons.person_outline, 'Profile'),
+      (Icons.menu_book_outlined, showHome ? 'Resources' : 'Library'),
+      if (authOnlyPreview || !user.isGuest) (Icons.person_outline, 'Profile'),
     ];
+    final selectedIndex = index < pages.length ? index : 0;
     void select(int i) => setState(() => index = i);
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          children: [
-            if (authOnlyPreview) ...[
-              Image.asset(
-                'assets/logos/logo_icon.png',
-                key: const ValueKey('connectwell-logo'),
-                width: 32,
-                height: 32,
-                excludeFromSemantics: true,
-              ),
-              const SizedBox(width: 10),
-            ],
-            const Flexible(
-              child: Text(
-                'Connect Well Nepal',
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
+        leading: showHome
+            ? Padding(
+                padding: const EdgeInsets.all(12),
+                child: Image.asset(
+                  'assets/logos/logo_icon.png',
+                  key: const ValueKey('connectwell-logo'),
+                  excludeFromSemantics: true,
+                ),
+              )
+            : null,
+        title: const Text(
+          'Connect Well Nepal',
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
         ),
-        centerTitle: false,
+        centerTitle: showHome,
         actions: [
-          if (!authOnlyPreview) IconButton(
-            tooltip: 'Nearby facilities',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const AllHealthcareScreen(initialPlaces: []),
-              ),
+          if (showHome)
+            IconButton(
+              tooltip: authOnlyPreview
+                  ? 'Messaging is not available in this test'
+                  : 'Messages are linked to appointments',
+              onPressed: authOnlyPreview ? null : () => select(visitsIndex),
+              icon: const Icon(Icons.chat_bubble_outline),
             ),
-            icon: const Icon(Icons.location_on_outlined),
-          ),
+          if (!authOnlyPreview)
+            IconButton(
+              tooltip: 'Nearby facilities',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const AllHealthcareScreen(initialPlaces: []),
+                ),
+              ),
+              icon: const Icon(Icons.location_on_outlined),
+            ),
           const SizedBox(width: 12),
         ],
       ),
@@ -163,7 +185,7 @@ class _MainState extends State<MainScreen> {
           if (wide)
             NavigationRail(
               extended: true,
-              selectedIndex: index,
+              selectedIndex: selectedIndex,
               onDestinationSelected: select,
               destinations: [
                 for (final t in tabs)
@@ -177,7 +199,7 @@ class _MainState extends State<MainScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 880),
-                child: pages[index],
+                child: pages[selectedIndex],
               ),
             ),
           ),
@@ -186,102 +208,13 @@ class _MainState extends State<MainScreen> {
       bottomNavigationBar: wide
           ? null
           : NavigationBar(
-              selectedIndex: index,
+              selectedIndex: selectedIndex,
               onDestinationSelected: select,
               destinations: [
                 for (final t in tabs)
                   NavigationDestination(icon: Icon(t.$1), label: t.$2),
               ],
             ),
-    );
-  }
-}
-
-class _PreviewHome extends StatelessWidget {
-  const _PreviewHome({required this.name, required this.openLibrary});
-  final String name;
-  final VoidCallback openLibrary;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    void category(String name) {
-      Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => CategoryScreen(category: name),
-      ));
-    }
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
-      children: [
-        Text('Welcome, $name', style: theme.textTheme.headlineSmall),
-        const SizedBox(height: 6),
-        const Text('How can we help you today?'),
-        const SizedBox(height: 20),
-        Card(
-          color: theme.colorScheme.primaryContainer,
-          child: ListTile(
-            leading: const Icon(Icons.spa_outlined),
-            title: const Text('Self-Care Hub'),
-            subtitle: const Text('Explore health and wellness resources'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: openLibrary,
-          ),
-        ),
-        const SizedBox(height: 20),
-        Text('Quick Self-Care', style: theme.textTheme.titleLarge),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            ActionChip(
-              avatar: const Icon(Icons.self_improvement),
-              label: const Text('Meditation'),
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (dialogContext) => AlertDialog(
-                  title: const Text('Mindful breathing'),
-                  content: const Text(
-                    'Sit comfortably and notice your breathing. Let each breath '
-                    'come naturally. If your mind wanders, gently bring your '
-                    'attention back to the next breath.',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      child: const Text('Done'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            ActionChip(
-              avatar: const Icon(Icons.fitness_center),
-              label: const Text('Exercise'),
-              onPressed: () => category('Fitness & Exercise'),
-            ),
-            ActionChip(
-              avatar: const Icon(Icons.restaurant_outlined),
-              label: const Text('Nutrition'),
-              onPressed: () => category('Nutrition'),
-            ),
-            ActionChip(
-              avatar: const Icon(Icons.psychology_outlined),
-              label: const Text('Mental Health'),
-              onPressed: () => category('Mental Wellness'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        const Card(
-          child: ListTile(
-            leading: Icon(Icons.calendar_today_outlined),
-            title: Text('Appointments and chat'),
-            subtitle: Text('Not available in this test yet.'),
-          ),
-        ),
-      ],
     );
   }
 }

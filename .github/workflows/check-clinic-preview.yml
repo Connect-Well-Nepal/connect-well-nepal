@@ -31,7 +31,7 @@ jobs:
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
           flutter pub get --enforce-lockfile
           flutter analyze --no-pub
-          flutter test --no-pub test/pilot_intake_test.dart test/widget_test.dart
+          flutter test --no-pub test/pilot_intake_test.dart test/widget_test.dart test/clinic_home_screen_test.dart
           flutter build web --no-pub --dart-define=CWN_CLINIC_PREVIEW=true --dart-define=CWN_AUTH_ONLY_PREVIEW=true \
             --dart-define=FIREBASE_PROJECT_ID=connect-well-nepal-staging \
             --dart-define=FIREBASE_AUTH_DOMAIN=connect-well-nepal-staging.firebaseapp.com \
