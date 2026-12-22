@@ -34,7 +34,8 @@ jobs:
         run: npx --yes firebase-tools@15.32.1 emulators:exec --only firestore --project demo-connect-well --config firebase.invite-test.json 'node --test functions/invite-rules.test.js'
       - name: Typecheck and compile the web client (no deployment)
         env:
-          STAGING_VISITS_URL: ${{ vars.CWN_STAGING_VISITS_URL }}
+          STAGING_VISITS_URL: ${{ vars.CWN_STAGING_VISITS_URL || 'https://cwn-clinic-staging.sachinstha600.workers.dev/v1/clinic' }}
+          STAGING_VISITS_DISABLED: ${{ vars.CWN_STAGING_VISITS_DISABLED }}
         run: |
           git clone --quiet --depth 1 --branch 3.38.5 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = f6ff1529fd6d8af5f706051d9251ac9231c83407
@@ -44,8 +45,13 @@ jobs:
           flutter test --no-pub test/pilot_intake_test.dart test/widget_test.dart test/clinic_home_screen_test.dart test/clinic_invite_test.dart test/call_sample_screen_test.dart
           auth_only=true
           clinic_args=()
-          if [ -n "$STAGING_VISITS_URL" ]; then
+          if [ "$STAGING_VISITS_DISABLED" != true ] && [ -n "$STAGING_VISITS_URL" ]; then
             test "$STAGING_VISITS_URL" = 'https://cwn-clinic-staging.sachinstha600.workers.dev/v1/clinic'
+            # A configured staging endpoint refuses unauthenticated requests.
+            status=$(curl --retry 3 --retry-all-errors --max-time 20 -sS -o /tmp/cwn-clinic-probe.json -w '%{http_code}' \
+              -X POST "$STAGING_VISITS_URL" -H 'Origin: https://connect-well-nepal-staging.web.app' \
+              -H 'Content-Type: application/json' --data '{"action":"directory"}')
+            test "$status" = 401
             auth_only=false
             clinic_args+=( "--dart-define=VISITS_URL=$STAGING_VISITS_URL" )
           fi
@@ -81,7 +87,8 @@ jobs:
           log-accepted-android-sdk-licenses: 'false'
       - name: Compile the Android client (no deployment)
         env:
-          STAGING_VISITS_URL: ${{ vars.CWN_STAGING_VISITS_URL }}
+          STAGING_VISITS_URL: ${{ vars.CWN_STAGING_VISITS_URL || 'https://cwn-clinic-staging.sachinstha600.workers.dev/v1/clinic' }}
+          STAGING_VISITS_DISABLED: ${{ vars.CWN_STAGING_VISITS_DISABLED }}
           STAGING_ANDROID_APP_ID: ${{ vars.CWN_STAGING_ANDROID_APP_ID }}
           STAGING_ANDROID_API_KEY: ${{ vars.CWN_STAGING_ANDROID_API_KEY }}
           STAGING_GOOGLE_CLIENT_ID: ${{ vars.CWN_STAGING_GOOGLE_CLIENT_ID }}
@@ -94,8 +101,13 @@ jobs:
           # A build without a registered staging Android client is compile-only.
           auth_only=true
           clinic_args=()
-          if [ -n "$STAGING_VISITS_URL" ]; then
+          if [ "$STAGING_VISITS_DISABLED" != true ] && [ -n "$STAGING_VISITS_URL" ]; then
             test "$STAGING_VISITS_URL" = 'https://cwn-clinic-staging.sachinstha600.workers.dev/v1/clinic'
+            # A configured staging endpoint refuses unauthenticated requests.
+            status=$(curl --retry 3 --retry-all-errors --max-time 20 -sS -o /tmp/cwn-clinic-probe.json -w '%{http_code}' \
+              -X POST "$STAGING_VISITS_URL" -H 'Origin: https://connect-well-nepal-staging.web.app' \
+              -H 'Content-Type: application/json' --data '{"action":"directory"}')
+            test "$status" = 401
             auth_only=false
             clinic_args+=( "--dart-define=VISITS_URL=$STAGING_VISITS_URL" )
           fi
@@ -159,7 +171,8 @@ jobs:
               "headers":[{"source":"**","headers":[
                 {"key":"X-Robots-Tag","value":"noindex, nofollow"},
                 {"key":"X-Frame-Options","value":"DENY"},
-                {"key":"Referrer-Policy","value":"no-referrer"}
+                {"key":"Referrer-Policy","value":"no-referrer"},
+                {"key":"Cache-Control","value":"no-cache, max-age=0, must-revalidate"}
               ]}]
             }
           }
