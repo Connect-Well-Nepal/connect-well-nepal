@@ -86,6 +86,7 @@ class _MainState extends State<MainScreen> {
         ClinicHomeScreen(
           name: context.read<AppProvider>().displayName,
           initials: user.initials,
+          showCallSample: clinicPreview,
           openProfile: () => setState(() => index = libraryIndex + 1),
           openResources: () => setState(() => index = libraryIndex),
           openDirectory: patient && !authOnlyPreview

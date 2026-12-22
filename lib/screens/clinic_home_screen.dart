@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../utils/colors.dart';
 import 'category_screen.dart';
+import 'call_sample_screen.dart';
 
 class ClinicHomeScreen extends StatelessWidget {
   const ClinicHomeScreen({
@@ -11,6 +12,7 @@ class ClinicHomeScreen extends StatelessWidget {
     required this.openProfile,
     required this.openResources,
     this.openDirectory,
+    this.showCallSample = false,
   });
 
   final String name;
@@ -18,6 +20,7 @@ class ClinicHomeScreen extends StatelessWidget {
   final VoidCallback openProfile;
   final VoidCallback openResources;
   final VoidCallback? openDirectory;
+  final bool showCallSample;
 
   @override
   Widget build(BuildContext context) {
@@ -204,6 +207,25 @@ class ClinicHomeScreen extends StatelessWidget {
             onTap: openDirectory,
           ),
         ),
+        if (showCallSample) ...[
+          const SizedBox(height: 16),
+          Card(
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.videocam_outlined),
+              title: const Text('Practice video call'),
+              subtitle: const Text(
+                'Local sample. No real clinician or media connection.',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const CallSampleScreen(),
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
