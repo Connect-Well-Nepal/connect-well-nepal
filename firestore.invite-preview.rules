@@ -8,7 +8,25 @@ service cloud.firestore {
     function member(data) {
       return verified() && (owner(data.patientId) || owner(data.doctorId));
     }
+    // Administrators issue invitations using verified email and a fixed role.
+    // The invited user can read only their own invitation; client writes are denied.
+    match /clinicInvites/{email} {
+      allow get: if verified() && request.auth.token.email == email;
+      allow list, create, update, delete: if false;
+    }
     match /users/{uid} {
+      function invitedProfile() {
+        let invite = get(/databases/$(database)/documents/clinicInvites/$(request.auth.token.email)).data;
+        let d = request.resource.data;
+        return invite.enabled == true && d.role == invite.role
+          && d.role in ['patient','doctor','careProvider']
+          && d.keys().hasOnly(['id','name','email','role','createdAt','isEmailVerified',
+            'isVerifiedDoctor','isAdmin','isAvailableNow'])
+          && d.id == uid && d.email == request.auth.token.email
+          && d.isEmailVerified == true && d.isVerifiedDoctor == false
+          && d.isAdmin == false && d.isAvailableNow == false
+          && d.createdAt is string && d.createdAt.size() <= 40 && validProfile();
+      }
       function validProfile() {
         let d = request.resource.data;
         return d.name is string && d.name.size()>0 && d.name.size()<=150
@@ -18,16 +36,16 @@ service cloud.firestore {
       }
       allow get: if owner(uid) || (admin() && resource.data.role in ['doctor','careProvider']);
       allow list: if admin() && resource.data.role in ['doctor','careProvider'];
-      // Private preview: admins seed a profile only for invited Auth users.
-      allow create: if false;
-      allow update: if (owner(uid) && validProfile() && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['name','phone','medicalHistory','profileImageUrl','dateOfBirth','gender',
-            'bloodType','allergies','emergencyContact','availableDays','availableTimeStart',
+      // Existing admin-seeded users remain supported; only a verified invited user
+      // can create their own minimal record. Provider approval is always separate.
+      allow create: if verified() && owner(uid) && invitedProfile();
+      allow update: if (verified() && owner(uid) && validProfile() && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name','phone','profileImageUrl','availableDays','availableTimeStart',
             'availableTimeEnd','consultationFee','bio','isEmailVerified','isAvailableNow','availableSince'])
           && (!resource.data.get('isVerifiedDoctor',false) || request.resource.data.name == resource.data.name)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['availableSince'])
             || request.resource.data.availableSince == request.time))
-        || (owner(uid) && !resource.data.isVerifiedDoctor && request.resource.data.diff(resource.data)
+        || (verified() && owner(uid) && !resource.data.isVerifiedDoctor && request.resource.data.diff(resource.data)
             .affectedKeys().hasOnly(['specialty','licenseNumber','qualification','yearsOfExperience','hospitalAffiliation']))
         || (admin() && !owner(uid) && resource.data.role in ['doctor','careProvider']
           && resource.data.licenseNumber.size() > 0 && request.resource.data.diff(resource.data)

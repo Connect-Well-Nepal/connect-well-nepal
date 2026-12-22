@@ -7,6 +7,6 @@
   "preview_urls": false,
   "vars": {
     "CLINIC_FIREBASE_PROJECT": "connect-well-nepal-staging",
-    "ALLOWED_ORIGINS": ""
+    "ALLOWED_ORIGINS": "https://connect-well-nepal-staging.web.app"
   }
 }

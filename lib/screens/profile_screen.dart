@@ -1,4 +1,5 @@
 import 'chat_list_screen.dart';
+import '../services/visits.dart' show clinicPreview;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
@@ -584,7 +585,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 16),
 
                     // Show different fields based on user role
-                    if (user?.isHealthcareProfessional != true) ...[
+                    if (!clinicPreview && user?.isHealthcareProfessional != true) ...[
                       // Patient: Medical History Field
                       _buildTextField(
                         controller: _medicalHistoryController,

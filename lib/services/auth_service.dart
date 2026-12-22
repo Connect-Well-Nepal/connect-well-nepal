@@ -1,4 +1,5 @@
 import 'visits.dart' show clinicPreview;
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter/foundation.dart';
@@ -13,6 +14,19 @@ import 'package:connect_well_nepal/services/database_service.dart';
 /// - Phone OTP verification
 /// - Password reset
 /// - User session management
+UserRole? clinicInviteRole(Object? value) {
+  switch (value) {
+    case 'patient':
+      return UserRole.patient;
+    case 'doctor':
+      return UserRole.doctor;
+    case 'careProvider':
+      return UserRole.careProvider;
+    default:
+      return null;
+  }
+}
+
 class AuthService {
   static final AuthService _instance = AuthService._internal();
   factory AuthService() => _instance;
@@ -114,7 +128,9 @@ class AuthService {
       if (profile == null) {
         if (clinicPreview) await _auth.signOut();
         return AuthResult.failure(
-          clinicPreview ? 'Your account does not have an invitation.' : 'Cannot load profile.',
+          clinicPreview
+              ? 'Your account does not have an invitation.'
+              : 'Cannot load profile.',
         );
       }
       return AuthResult.success(profile);
@@ -131,14 +147,7 @@ class AuthService {
     try {
       if (kIsWeb) {
         final user = (await _auth.signInWithPopup(GoogleAuthProvider())).user!;
-        final existing = await _dbService.getUser(user.uid);
-        if (existing != null) return AuthResult.success(existing);
-        return AuthResult.needsRoleSelection(
-          email: user.email!,
-          name: user.displayName ?? 'User',
-          photoUrl: user.photoURL,
-          uid: user.uid,
-        );
+        return await _finishGoogleSignIn(user);
       }
       // Trigger Google Sign-In flow
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
@@ -166,24 +175,83 @@ class AuthService {
         return AuthResult.failure('Google sign in failed');
       }
 
-      // Check if user exists in Firestore
-      final existingUser = await _dbService.getUser(userCredential.user!.uid);
-
-      if (existingUser != null) {
-        return AuthResult.success(existingUser);
-      } else {
-        // New Google user - needs role selection
-        return AuthResult.needsRoleSelection(
-          email: googleUser.email,
-          name: googleUser.displayName ?? 'User',
-          photoUrl: googleUser.photoUrl,
-          uid: userCredential.user!.uid,
+      return await _finishGoogleSignIn(userCredential.user!);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'account-exists-with-different-credential') {
+        return AuthResult.failure(
+          'An account already exists. Use your existing sign-in method first.',
         );
       }
-    } catch (e) {
-      debugPrint('Google SignIn error: $e');
-      return AuthResult.failure('Google sign in failed');
+      return AuthResult.failure('Google sign-in did not complete. Try again.');
+    } catch (_) {
+      return AuthResult.failure('Google sign-in did not complete. Try again.');
     }
+  }
+
+  Future<AuthResult> _finishGoogleSignIn(User user) async {
+    if (user.email == null || (clinicPreview && !user.emailVerified)) {
+      await _auth.signOut();
+      return AuthResult.failure('Use a Google account with a verified email.');
+    }
+    final existing = await _dbService.getUser(user.uid);
+    if (existing != null) return AuthResult.success(existing);
+    if (!clinicPreview) {
+      return AuthResult.needsRoleSelection(
+        email: user.email!,
+        name: user.displayName ?? 'User',
+        photoUrl: user.photoURL,
+        uid: user.uid,
+      );
+    }
+
+    // A Google identity proves the email, not clinical status. The invitation
+    // determines the role; an applicant cannot make themselves a clinician or admin.
+    try {
+      await user.getIdToken(true);
+      final db = FirebaseFirestore.instance;
+      final profile = db.collection('users').doc(user.uid);
+      final invitation = db.collection('clinicInvites').doc(user.email!);
+      final created = await db.runTransaction<UserModel?>((transaction) async {
+        final account = await transaction.get(profile);
+        if (account.exists) {
+          return UserModel.fromMap({...account.data()!, 'id': user.uid});
+        }
+        final invite = await transaction.get(invitation);
+        final role = clinicInviteRole(invite.data()?['role']);
+        if (invite.data()?['enabled'] != true || role == null) return null;
+        final display = user.displayName?.trim() ?? '';
+        final name = display.isEmpty
+            ? 'New member'
+            : (display.length > 150 ? display.substring(0, 150) : display);
+        final record = UserModel(
+          id: user.uid,
+          name: name,
+          email: user.email!,
+          role: role,
+          isEmailVerified: true,
+        );
+        transaction.set(profile, {
+          'id': record.id,
+          'name': record.name,
+          'email': record.email,
+          'role': record.role.name,
+          'createdAt': record.createdAt.toIso8601String(),
+          'isEmailVerified': true,
+          'isVerifiedDoctor': false,
+          'isAdmin': false,
+          'isAvailableNow': false,
+        });
+        return record;
+      });
+      if (created != null) return AuthResult.success(created);
+    } catch (_) {
+      // A missing or disabled invitation or a denied read must fail closed.
+    }
+    await _auth.signOut();
+    if (!kIsWeb) await _googleSignIn.signOut();
+    return AuthResult.failure(
+      'Your Google account does not have an active invitation.',
+    );
   }
 
   /// Complete Google sign-in with role selection

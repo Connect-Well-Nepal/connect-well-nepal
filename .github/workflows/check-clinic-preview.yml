@@ -24,15 +24,32 @@ jobs:
           npm ci --prefix booking-api --ignore-scripts
           npm ci --prefix functions --omit=dev --ignore-scripts
           node --test booking-api/*.test.mjs functions/visits.test.js
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify invite rules against a synthetic Firestore emulator
+        env:
+          CWN_INVITE_RULES_EMULATOR: 'true'
+        run: npx --yes firebase-tools@15.32.1 emulators:exec --only firestore --project demo-connect-well --config firebase.invite-test.json 'node --test functions/invite-rules.test.js'
       - name: Typecheck and compile the web client (no deployment)
+        env:
+          STAGING_VISITS_URL: ${{ vars.CWN_STAGING_VISITS_URL }}
         run: |
           git clone --quiet --depth 1 --branch 3.38.5 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = f6ff1529fd6d8af5f706051d9251ac9231c83407
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
           flutter pub get --enforce-lockfile
           flutter analyze --no-pub
-          flutter test --no-pub test/pilot_intake_test.dart test/widget_test.dart test/clinic_home_screen_test.dart
-          flutter build web --no-pub --dart-define=CWN_CLINIC_PREVIEW=true --dart-define=CWN_AUTH_ONLY_PREVIEW=true \
+          flutter test --no-pub test/pilot_intake_test.dart test/widget_test.dart test/clinic_home_screen_test.dart test/clinic_invite_test.dart
+          auth_only=true
+          clinic_args=()
+          if [ -n "$STAGING_VISITS_URL" ]; then
+            test "$STAGING_VISITS_URL" = 'https://cwn-clinic-staging.sachinstha600.workers.dev/v1/clinic'
+            auth_only=false
+            clinic_args+=( "--dart-define=VISITS_URL=$STAGING_VISITS_URL" )
+          fi
+          flutter build web --no-pub --dart-define=CWN_CLINIC_PREVIEW=true --dart-define=CWN_AUTH_ONLY_PREVIEW="$auth_only" "${clinic_args[@]}" \
             --dart-define=FIREBASE_PROJECT_ID=connect-well-nepal-staging \
             --dart-define=FIREBASE_AUTH_DOMAIN=connect-well-nepal-staging.firebaseapp.com \
             --dart-define=FIREBASE_SENDER_ID=120208277896 \
@@ -63,13 +80,46 @@ jobs:
           packages: platform-tools
           log-accepted-android-sdk-licenses: 'false'
       - name: Compile the Android client (no deployment)
+        env:
+          STAGING_VISITS_URL: ${{ vars.CWN_STAGING_VISITS_URL }}
+          STAGING_ANDROID_APP_ID: ${{ vars.CWN_STAGING_ANDROID_APP_ID }}
+          STAGING_ANDROID_API_KEY: ${{ vars.CWN_STAGING_ANDROID_API_KEY }}
+          STAGING_GOOGLE_CLIENT_ID: ${{ vars.CWN_STAGING_GOOGLE_CLIENT_ID }}
         run: |
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
           git clone --quiet --depth 1 --branch 3.38.5 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = f6ff1529fd6d8af5f706051d9251ac9231c83407
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
           flutter pub get --enforce-lockfile
-          flutter build apk --debug --no-pub --target-platform android-arm64 --dart-define=CWN_CLINIC_PREVIEW=true
+          # A build without a registered staging Android client is compile-only.
+          auth_only=true
+          clinic_args=()
+          if [ -n "$STAGING_VISITS_URL" ]; then
+            test "$STAGING_VISITS_URL" = 'https://cwn-clinic-staging.sachinstha600.workers.dev/v1/clinic'
+            auth_only=false
+            clinic_args+=( "--dart-define=VISITS_URL=$STAGING_VISITS_URL" )
+          fi
+          android_args=()
+          if [ -n "$STAGING_ANDROID_APP_ID" ]; then
+            [[ "$STAGING_ANDROID_APP_ID" == 1:120208277896:android:* ]]
+            test -n "$STAGING_ANDROID_API_KEY"
+            test -n "$STAGING_GOOGLE_CLIENT_ID"
+            android_args+=( "--dart-define=FIREBASE_APP_ID=$STAGING_ANDROID_APP_ID" "--dart-define=FIREBASE_API_KEY=$STAGING_ANDROID_API_KEY" "--dart-define=CWN_GOOGLE_WEB_CLIENT_ID=$STAGING_GOOGLE_CLIENT_ID" )
+          fi
+          flutter build apk --debug --no-pub --target-platform android-arm64 \
+            --dart-define=CWN_CLINIC_PREVIEW=true --dart-define=CWN_AUTH_ONLY_PREVIEW="$auth_only" "${clinic_args[@]}" "${android_args[@]}" \
+            --dart-define=FIREBASE_PROJECT_ID=connect-well-nepal-staging \
+            --dart-define=FIREBASE_AUTH_DOMAIN=connect-well-nepal-staging.firebaseapp.com \
+            --dart-define=FIREBASE_SENDER_ID=120208277896 \
+            --dart-define=FIREBASE_BUCKET=connect-well-nepal-staging.firebasestorage.app
+      - name: Retain configured Android build for device testing
+        if: vars.CWN_STAGING_ANDROID_APP_ID != '' && vars.CWN_STAGING_ANDROID_API_KEY != '' && vars.CWN_STAGING_GOOGLE_CLIENT_ID != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: clinic-invite-staging-android
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 4
 
   deploy-staging:
     if: github.ref == 'refs/heads/pilot/original-clinic' && (vars.CWN_STAGING_HOSTING_ENABLED == 'true' || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy invite-only web app to Firebase staging'))

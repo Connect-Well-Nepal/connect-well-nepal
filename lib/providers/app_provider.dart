@@ -1,4 +1,5 @@
 import '../services/local_notification_service.dart';
+import '../services/visits.dart' show clinicPreview;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
@@ -336,7 +337,7 @@ class AppProvider extends ChangeNotifier {
     await DatabaseService().updateUser(_currentUser!.id, {
       'name': name,
       'phone': phone,
-      'medicalHistory': medicalHistory,
+      if (!clinicPreview) 'medicalHistory': medicalHistory,
     });
     await refreshUser();
   }

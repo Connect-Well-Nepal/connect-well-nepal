@@ -88,7 +88,8 @@ class _AuthScreenState extends State<AuthScreen>
 
       if (mounted && success) {
         final invited = appProvider.currentUser;
-        if (clinicPreview && invited != null &&
+        if (clinicPreview &&
+            invited != null &&
             FirebaseAuth.instance.currentUser?.emailVerified != true) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
@@ -906,12 +907,14 @@ class _AuthScreenState extends State<AuthScreen>
 
                             SizedBox(height: _isLogin ? 20 : 14),
 
-                            if (clinicPreview)
+                            if (clinicPreview) ...[
                               const Text(
-                                'Accounts are by invitation. Using your account for the first time? Tap Forgot Password to set your password.',
+                                'Accounts are by invitation. Continue with your invited Google account, or use Forgot Password to set a password for an existing email account.',
                                 textAlign: TextAlign.center,
-                              )
-                            else ...[
+                              ),
+                              const SizedBox(height: 16),
+                              _buildGoogleSignInButton(isDark),
+                            ] else ...[
                               // OR Divider
                               Row(
                                 children: [
