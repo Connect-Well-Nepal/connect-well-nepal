@@ -25,6 +25,9 @@ The website must not link its **Log in** button to the preview until the URL, re
 
 Build both platforms with the same `--dart-define=CWN_CLINIC_PREVIEW=true`, `--dart-define=VISITS_URL=https://<private-worker>/v1/clinic`, and that platform's test `FIREBASE_* ` values. Set `CWN_GOOGLE_WEB_CLIENT_ID` to the authorized Google server client ID for Android. Do not use the sample-app build flag. Confirm exact web origins and application fingerprints. Use only fictional profiles, do not input medical notes, and do not annotate test chats with real clinical information.
 
+- **Patient & Healthcare app (default):** `lib/main.dart` (`flutter build web` / `flutter build apk`).
+- **Admin Console app (separate):** `lib/admin_main.dart` (`flutter build web -t lib/admin_main.dart` / `flutter build apk -t lib/admin_main.dart`). Enforces `email_verified == true` and Firebase custom claim `admin == true`; no self-signup or guest mode.
+
 Before providing an install or staging link: sign in with separate Google test accounts, approve a provider account, publish availability, book as a patient, confirm as the provider, open an allowed chat visit from Android and the browser, and verify booking, confirmation, chat, rescheduling and cancellation with synthetic records. Confirm there is no live audio/video entry point. Before enabling video in a later release, verify a two-device call, mute, camera off, leave, and call denial outside the visit window. Test-account acceptance, actual media exchange, and public-patient readiness are separate from local server tests. A public rollout needs verified clinicians and an agreed privacy and operational review.
 
 Test locally: `node --test booking-api/*.test.mjs functions/visits.test.js`.

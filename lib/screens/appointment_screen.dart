@@ -25,7 +25,9 @@ class _AppointmentsState extends State<AppointmentsScreen> {
   @override
   void initState() {
     super.initState();
-    timer = Timer.periodic(const Duration(seconds: 10), (_) => setState(() {}));
+    timer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -180,6 +182,8 @@ class _VisitCardState extends State<VisitCard> {
           ),
           content: Text(action == 'decline'
               ? 'The patient will see that you declined, and the time slot will reopen.'
+              : action == 'cancel'
+              ? 'The visit will be cancelled and the time slot will reopen.'
               : 'This will close the consultation for both people.'),
           actions: [
             TextButton(
@@ -201,6 +205,19 @@ class _VisitCardState extends State<VisitCard> {
         'appointmentId': widget.a['id'],
         if (rating != null) 'rating': rating,
       });
+      if (mounted) {
+        final message = switch (action) {
+          'confirm' => 'Visit confirmed.',
+          'cancel' => 'Visit cancelled.',
+          'decline' => 'Request declined.',
+          'complete' => 'Visit marked complete.',
+          'rate' => 'Thank you for rating this visit.',
+          _ => 'Updated.',
+        };
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+      }
     } on VisitFailure catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -285,38 +302,48 @@ class _VisitCardState extends State<VisitCard> {
                       label: Text(
                         a['type'] == 'voice' ? 'Join audio' : 'Join video',
                       ),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => VideoCallScreen(visit: a, name: name),
-                        ),
-                      ),
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                VideoCallScreen(visit: a, name: name),
+                          ),
+                        );
+                      },
                     ),
                   if (!demoMode && !inPerson &&
                       (join ||
                           status == 'completed' ||
                           (status == 'confirmed' && !active)))
                     OutlinedButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ChatScreen(id: a['id'], name: name),
-                        ),
-                      ),
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ChatScreen(id: a['id'], name: name),
+                          ),
+                        );
+                      },
                       child: Text(join ? 'Open chat' : 'View chat'),
                     ),
                   if (active && !doctor && now < start)
                     OutlinedButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => BookingScreen(
-                            doctorId: a['doctorId'],
-                            name: name,
-                            existing: a,
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => BookingScreen(
+                              doctorId: a['doctorId'],
+                              name: name,
+                              existing: a,
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
                       child: const Text('Reschedule'),
                     ),
                   if (doctor &&

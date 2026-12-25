@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
-import 'package:connect_well_nepal/utils/colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/article_model.dart';
 
@@ -25,6 +24,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
   Future<void> _loadBookmarkStatus() async {
     final prefs = await SharedPreferences.getInstance();
     final bookmarks = prefs.getStringList('bookmarked_articles') ?? [];
+    if (!mounted) return;
     setState(() {
       _isBookmarked = bookmarks.contains(widget.article.id);
     });
@@ -33,13 +33,16 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
   Future<void> _toggleBookmark() async {
     final prefs = await SharedPreferences.getInstance();
     final bookmarks = prefs.getStringList('bookmarked_articles') ?? [];
+    if (!mounted) return;
 
     setState(() {
       _isBookmarked = !_isBookmarked;
     });
 
     if (_isBookmarked) {
-      bookmarks.add(widget.article.id);
+      if (!bookmarks.contains(widget.article.id)) {
+        bookmarks.add(widget.article.id);
+      }
     } else {
       bookmarks.remove(widget.article.id);
     }
@@ -49,13 +52,15 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondaryColor = theme.colorScheme.onSurfaceVariant;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Article'),
         actions: [
           IconButton(
             icon: Icon(_isBookmarked ? Icons.bookmark : Icons.bookmark_border),
-            color: _isBookmarked ? Colors.blue : null,
+            color: _isBookmarked ? theme.colorScheme.secondary : null,
             onPressed: _toggleBookmark,
           ),
           IconButton(
@@ -88,10 +93,8 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                   // Article Title
                   Text(
                     widget.article.title,
-                    style: const TextStyle(
-                      fontSize: 24,
+                    style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
                     ),
                   ),
 
@@ -100,32 +103,18 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                   // Article Metadata
                   Row(
                     children: [
-                      const Icon(
-                        Icons.person,
-                        size: 16,
-                        color: AppColors.textSecondary,
-                      ),
+                      Icon(Icons.person, size: 16, color: secondaryColor),
                       const SizedBox(width: 4),
                       Text(
                         widget.article.author,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.textSecondary,
-                        ),
+                        style: TextStyle(fontSize: 14, color: secondaryColor),
                       ),
                       const SizedBox(width: 16),
-                      const Icon(
-                        Icons.access_time,
-                        size: 16,
-                        color: AppColors.textSecondary,
-                      ),
+                      Icon(Icons.access_time, size: 16, color: secondaryColor),
                       const SizedBox(width: 4),
                       Text(
                         widget.article.readTime,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.textSecondary,
-                        ),
+                        style: TextStyle(fontSize: 14, color: secondaryColor),
                       ),
                     ],
                   ),
@@ -135,10 +124,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                   // Publish Date
                   Text(
                     'Published ${widget.article.publishDate.toString().split(' ')[0]}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
+                    style: TextStyle(fontSize: 12, color: secondaryColor),
                   ),
 
                   const SizedBox(height: 24),
@@ -146,34 +132,30 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                   // Article Content
                   Text(
                     widget.article.content,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      height: 1.6,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
                   ),
 
                   const SizedBox(height: 32),
 
                   // Tags
                   if (widget.article.tags.isNotEmpty) ...[
-                    const Text(
+                    Text(
                       'Tags:',
-                      style: TextStyle(
-                        fontSize: 16,
+                      style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: AppColors.primaryNavyBlue,
+                        color: theme.colorScheme.primary,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
+                      runSpacing: 6,
                       children: widget.article.tags
                           .map(
                             (tag) => Chip(
                               label: Text(tag),
-                              backgroundColor: AppColors.primaryNavyBlue
-                                  .withValues(alpha: 0.1),
+                              backgroundColor: theme.colorScheme.primary
+                                  .withValues(alpha: 0.12),
                             ),
                           )
                           .toList(),

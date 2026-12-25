@@ -75,146 +75,156 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     // Filtering Logic
-    final filteredArticles = _articleService.allArticles.where((article){
-      final query =  _searchQuery.toLowerCase();
+    final filteredArticles = _articleService.allArticles.where((article) {
+      final query = _searchQuery.toLowerCase();
       return article.title.toLowerCase().contains(query) ||
-              article.category.toLowerCase().contains(query);
+          article.category.toLowerCase().contains(query);
     }).toList();
-    
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Health Resources'),
-        centerTitle: true,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Search bar
-          TextField(
-            controller: _searchController,
-            onChanged: (value) {
-              setState(() {
-                _searchQuery = value;
-              });
-            },
-            decoration: InputDecoration(
-              hintText: 'Search health topics...',
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: AppColors.backgroundOffWhite,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          'Health Resources',
+          style: theme.textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 16),
+        // Search bar
+        TextField(
+          controller: _searchController,
+          onChanged: (value) {
+            setState(() {
+              _searchQuery = value;
+            });
+          },
+          decoration: InputDecoration(
+            hintText: 'Search health topics...',
+            prefixIcon: const Icon(Icons.search),
+            filled: true,
+            fillColor: theme.colorScheme.surfaceContainer,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide.none,
             ),
           ),
-          
-          const SizedBox(height: 24),
-          
-          // Categories Section modified to only show if not searching
-          if (_searchQuery.isEmpty) ...[
-            const Text(
-              'Categories',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primaryNavyBlue,
-              ),
-            ),
-            
-            const SizedBox(height: 16),
-            
-            // Category Cards
-            _buildCategoryCard(
-              icon: Icons.favorite,
-              title: 'Heart Health',
-              color: AppColors.secondaryCrimsonRed,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => CategoryScreen(category: 'Heart Health'),
-                ),
-              ),
-            ),
-            
-            _buildCategoryCard(
-              icon: Icons.psychology,
-              title: 'Mental Wellness',
-              color: Colors.purple,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => CategoryScreen(category: 'Mental Wellness'),
-                ),
-              ),
-            ),
-            
-            _buildCategoryCard(
-              icon: Icons.restaurant,
-              title: 'Nutrition',
-              color: Colors.green,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => CategoryScreen(category: 'Nutrition'),
-                ),
-              ),
-            ),
-            
-            _buildCategoryCard(
-              icon: Icons.fitness_center,
-              title: 'Fitness & Exercise',
-              color: Colors.orange,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => CategoryScreen(category: 'Fitness & Exercise'),
-                ),
-              ),
-            ),
-            
-            _buildCategoryCard(
-              icon: Icons.vaccines,
-              title: 'Vaccinations',
-              color: Colors.blue,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => CategoryScreen(category: 'Vaccinations'),
-                ),
-              ),
-            ),
-            
-            _buildCategoryCard(
-              icon: Icons.masks,
-              title: 'COVID-19 Info',
-              color: AppColors.primaryNavyBlue,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => CategoryScreen(category: 'COVID-19 Info'),
-                ),
-              ),
-            ),
-            
-            const SizedBox(height: 24),
-          ],
-          
-          // Featured or filtered Article Section
+        ),
+
+        const SizedBox(height: 24),
+
+        // Categories Section modified to only show if not searching
+        if (_searchQuery.isEmpty) ...[
           Text(
-            _searchQuery.isEmpty ? 'Featured Articles' : 'Search Results',
-            style: const TextStyle(
-              fontSize: 20,
+            'Categories',
+            style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.bold,
-              color: AppColors.primaryNavyBlue,
+              color: theme.colorScheme.primary,
             ),
           ),
-          
+
           const SizedBox(height: 16),
-          
-          ...filteredArticles.map((article) => ArticleCard(
+
+          // Category Cards
+          _buildCategoryCard(
+            icon: Icons.favorite,
+            title: 'Heart Health',
+            color: AppColors.secondaryCrimsonRed,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => CategoryScreen(category: 'Heart Health'),
+              ),
+            ),
+          ),
+
+          _buildCategoryCard(
+            icon: Icons.psychology,
+            title: 'Mental Wellness',
+            color: Colors.purple,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) =>
+                    CategoryScreen(category: 'Mental Wellness'),
+              ),
+            ),
+          ),
+
+          _buildCategoryCard(
+            icon: Icons.restaurant,
+            title: 'Nutrition',
+            color: Colors.green,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => CategoryScreen(category: 'Nutrition'),
+              ),
+            ),
+          ),
+
+          _buildCategoryCard(
+            icon: Icons.fitness_center,
+            title: 'Fitness & Exercise',
+            color: Colors.orange,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) =>
+                    CategoryScreen(category: 'Fitness & Exercise'),
+              ),
+            ),
+          ),
+
+          _buildCategoryCard(
+            icon: Icons.vaccines,
+            title: 'Vaccinations',
+            color: Colors.blue,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => CategoryScreen(category: 'Vaccinations'),
+              ),
+            ),
+          ),
+
+          _buildCategoryCard(
+            icon: Icons.masks,
+            title: 'COVID-19 Info',
+            color: AppColors.primaryNavyBlue,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => CategoryScreen(category: 'COVID-19 Info'),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 24),
+        ],
+
+        // Featured or filtered Article Section
+        Text(
+          _searchQuery.isEmpty ? 'Featured Articles' : 'Search Results',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: theme.colorScheme.primary,
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        ...filteredArticles.map(
+          (article) => ArticleCard(
             article: article,
             isBookmarked: _bookmarkedArticleIds.contains(article.id),
             onBookmarkToggle: () => _toggleBookmark(article.id),
@@ -226,25 +236,26 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                 ),
               );
             },
-          )),
+          ),
+        ),
 
-          // Add this "Empty State" check for a professional touch
-          if (filteredArticles.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(20.0),
-              child: Center(child: Text("No health articles found.")),
-            ),
-        ],
-      ),
+        // Add this "Empty State" check for a professional touch
+        if (filteredArticles.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(20.0),
+            child: Center(child: Text("No health articles found.")),
+          ),
+      ],
     );
   }
-  
+
   Widget _buildCategoryCard({
     required IconData icon,
     required String title,
     required Color color,
     required VoidCallback onTap,
   }) {
+    final theme = Theme.of(context);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 2,
@@ -254,16 +265,16 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         leading: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
+            color: color.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(icon, color: color),
         ),
         title: Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+            color: theme.colorScheme.onSurface,
           ),
         ),
         trailing: const Icon(Icons.arrow_forward_ios, size: 16),

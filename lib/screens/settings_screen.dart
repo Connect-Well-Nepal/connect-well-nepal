@@ -24,9 +24,11 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late final admin = FirebaseAuth.instance.currentUser!.getIdTokenResult().then(
-    (token) => token.claims?['admin'] == true,
-  );
+  late final Future<bool> admin = () {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return Future.value(false);
+    return user.getIdTokenResult().then((token) => token.claims?['admin'] == true);
+  }();
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -167,7 +169,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 8),
               Center(
                 child: Text(
-                  '© 2025 Connect Well Nepal',
+                  '© 2026 Connect Well Nepal',
                   style: TextStyle(
                     color: isDark ? Colors.white38 : AppColors.textSecondary,
                     fontSize: 12,
@@ -617,7 +619,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               '3. Data Protection\nWe implement industry-standard security measures to protect your information.\n\n'
               '4. Data Sharing\nWe do not sell or share your personal information with third parties except as required for healthcare services.\n\n'
               '5. Your Rights\nYou have the right to access, correct, or delete your personal data at any time.\n\n'
-              'For questions, contact: privacy@connectwellnepal.com',
+              'For questions, contact: connectwellnepal@gmail.com',
               style: TextStyle(fontSize: 14, height: 1.6),
             ),
           ),
@@ -642,7 +644,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               '3. Medical Disclaimer\nOur app provides general health information and is not a substitute for professional medical advice.\n\n'
               '4. Limitation of Liability\nConnect Well Nepal is not liable for any damages arising from the use of our services.\n\n'
               '5. Changes to Terms\nWe reserve the right to modify these terms at any time.\n\n'
-              'Last updated: January 2025',
+              'Last updated: December 2026',
               style: TextStyle(fontSize: 14, height: 1.6),
             ),
           ),

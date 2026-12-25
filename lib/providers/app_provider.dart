@@ -212,7 +212,7 @@ class AppProvider extends ChangeNotifier {
         name: _pendingName!,
         email: _pendingEmail!,
         role: role,
-        photoUrl: null, // Will be set from Firebase user
+        photoUrl: _authService.currentUser?.photoURL,
         phone: phone,
         specialty: specialty,
         licenseNumber: licenseNumber,
@@ -333,8 +333,10 @@ class AppProvider extends ChangeNotifier {
     required String phone,
     required String medicalHistory,
   }) async {
+    final user = _currentUser;
+    if (user == null) throw StateError('Sign in to update your profile.');
     if (name.isEmpty) throw ArgumentError('Name required');
-    await DatabaseService().updateUser(_currentUser!.id, {
+    await DatabaseService().updateUser(user.id, {
       'name': name,
       'phone': phone,
       if (!clinicPreview) 'medicalHistory': medicalHistory,
@@ -343,7 +345,8 @@ class AppProvider extends ChangeNotifier {
   }
 
   Future<void> updateProfileImage(XFile file) async {
-    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) throw StateError('Sign in to update your profile photo.');
     final ref = FirebaseStorage.instance.ref('profiles/$uid/avatar');
     await ref.putData(
       await file.readAsBytes(),

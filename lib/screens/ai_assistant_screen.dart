@@ -112,117 +112,109 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
     final appProvider = context.read<AppProvider>();
     final isDoctor = appProvider.isDoctor || appProvider.isCareProvider;
 
+    // Urgent safety / emergency routing (Nepal)
+    if (RegExp(
+      r'suicide|self.?harm|hurt myself|kill myself|emergency|ambulance|crisis|आत्महत्या|आपतकालीन',
+    ).hasMatch(lowerQuery)) {
+      return "Urgent help in Nepal\n\n"
+          "Do not wait for an online reply. Call immediately:\n"
+          "• 1166 — Mental health & suicide prevention helpline\n"
+          "• 102 — Ambulance\n"
+          "• 100 — Police\n"
+          "• 101 — Fire brigade";
+    }
+
     // Appointment related
     if (lowerQuery.contains('appointment') || lowerQuery.contains('book') || lowerQuery.contains('schedule')) {
       if (isDoctor) {
-        return "📅 **Managing Appointments**\n\n"
+        return "Managing Appointments\n\n"
             "As a healthcare provider, you can:\n\n"
-            "1. **View Schedule** - Check your 'Schedule' tab to see upcoming appointments\n"
-            "2. **Accept/Decline** - Manage patient requests from your dashboard\n"
-            "3. **Set Availability** - Update your available hours in Profile settings\n\n"
+            "1. View Schedule — Open your Visits tab to see upcoming appointments\n"
+            "2. Confirm / Decline — Manage patient requests from your schedule\n"
+            "3. Set Clinic Hours — Update your available days, hours, and fee\n\n"
             "Would you like to know more about any of these features?";
       } else {
-        return "📅 **Booking Appointments**\n\n"
+        return "Booking Appointments\n\n"
             "To book an appointment:\n\n"
-            "1. Go to **Home** and browse available doctors\n"
-            "2. Tap on a doctor to view their profile\n"
-            "3. Select a time slot and confirm your booking\n\n"
-            "You can view all your appointments in the **Appointments** tab.\n\n"
-            "Need help finding a specific type of doctor?";
+            "1. Open the Clinicians tab to browse verified providers\n"
+            "2. Tap View times on a clinician\n"
+            "3. Choose an available slot (Nepal time) and send your request\n\n"
+            "You can track confirmations and chat in the Appointments tab.";
       }
     }
 
     // Self-care related
-    if (lowerQuery.contains('self-care') || lowerQuery.contains('selfcare') || 
+    if (lowerQuery.contains('self-care') || lowerQuery.contains('selfcare') ||
         lowerQuery.contains('meditation') || lowerQuery.contains('wellness')) {
-      return "🧘 **Self-Care Hub**\n\n"
-          "Access our self-care features by tapping the **Self-Care** button on the home screen:\n\n"
-          "• **Meditation** - Guided breathing exercises (4-7-8 technique)\n"
-          "• **Exercise** - Quick workout routines\n"
-          "• **Nutrition** - Healthy eating tips\n"
-          "• **Mental Health** - Stress management resources\n\n"
-          "Regular self-care can significantly improve your overall health! 💪";
+      return "Self-Care Hub\n\n"
+          "Access self-care tools from Home or the Resources tab:\n\n"
+          "• Meditation — Mindful breathing guidance\n"
+          "• Exercise — Quick wellness articles\n"
+          "• Nutrition — Healthy eating tips\n"
+          "• Mental Health — Stress management resources";
     }
 
     // Nearby healthcare
-    if (lowerQuery.contains('hospital') || lowerQuery.contains('clinic') || 
+    if (lowerQuery.contains('hospital') || lowerQuery.contains('clinic') ||
         lowerQuery.contains('nearby') || lowerQuery.contains('healthcare')) {
-      return "🏥 **Nearby Healthcare**\n\n"
-          "On your home screen, scroll down to see **Nearby Healthcare** facilities:\n\n"
-          "• Clinics and hospitals sorted by distance\n"
-          "• Ratings and reviews from other patients\n"
-          "• Real-time availability status\n\n"
-          "Make sure location services are enabled for accurate results.\n\n"
-          "Looking for a specific specialty or facility?";
+      return "Nearby Healthcare\n\n"
+          "Tap the location pin icon in the top bar to browse nearby clinics and hospitals.\n\n"
+          "Make sure location services are enabled for accurate results.";
     }
 
     // Profile related
     if (lowerQuery.contains('profile') || lowerQuery.contains('account') || lowerQuery.contains('edit')) {
       if (isDoctor) {
-        return "👤 **Your Doctor Profile**\n\n"
-            "Your profile is crucial for attracting patients! Update it by:\n\n"
-            "1. Tap **Profile** in the bottom navigation\n"
-            "2. Edit your specialty, qualifications, and bio\n"
-            "3. Add your consultation fees\n"
-            "4. Set your available hours\n"
-            "5. Upload a professional photo\n\n"
-            "A complete profile increases patient trust! ⭐";
+        return "Your Clinician Profile\n\n"
+            "Keep your profile complete:\n\n"
+            "1. Tap Profile in the navigation bar\n"
+            "2. Review your specialty, qualification, and hospital affiliation\n"
+            "3. Set your clinic hours and consultation fee\n"
+            "4. Upload a profile photo";
       } else {
-        return "👤 **Your Profile**\n\n"
-            "Keep your profile updated for better care:\n\n"
-            "1. Tap **Profile** in the bottom navigation\n"
-            "2. Add your medical history and allergies\n"
-            "3. Set emergency contacts\n"
-            "4. Update your profile picture\n\n"
-            "This helps doctors provide better care during consultations.";
+        return "Your Profile\n\n"
+            "Keep your account updated in the Profile tab:\n\n"
+            "1. Update your name and phone number\n"
+            "2. Upload a profile photo\n"
+            "3. Manage theme and privacy settings";
       }
     }
 
     // Settings related
-    if (lowerQuery.contains('setting') || lowerQuery.contains('dark') || 
+    if (lowerQuery.contains('setting') || lowerQuery.contains('dark') ||
         lowerQuery.contains('notification') || lowerQuery.contains('theme')) {
-      return "⚙️ **App Settings**\n\n"
-          "Customize your experience in **Settings** (gear icon in Profile):\n\n"
-          "• **Dark Mode** - Easy on the eyes at night\n"
-          "• **Notifications** - Control appointment reminders\n"
-          "• **Language** - Choose English or Nepali\n"
-          "• **Privacy** - Manage your data preferences\n\n"
-          "Is there a specific setting you'd like to adjust?";
+      return "App Settings\n\n"
+          "Open Settings from the Profile tab:\n\n"
+          "• Dark Mode — Switch between light and dark theme\n"
+          "• Privacy Policy & Terms of Service\n"
+          "• Change Password & Account actions";
     }
 
     // Consultation/Video call
-    if (lowerQuery.contains('video') || lowerQuery.contains('call') || 
+    if (lowerQuery.contains('video') || lowerQuery.contains('call') ||
         lowerQuery.contains('consult') || lowerQuery.contains('chat')) {
-      return "📹 **Consultations**\n\n"
-          "Connect Well Nepal offers multiple consultation types:\n\n"
-          "• **Video Call** - Face-to-face virtual consultation\n"
-          "• **Voice Call** - Audio-only option for convenience\n"
-          "• **Chat** - Text-based consultation\n\n"
-          "After booking an appointment, you'll receive a link to join the consultation at the scheduled time.\n\n"
-          "Need help with a specific consultation type?";
+      return "Consultations\n\n"
+          "In the current preview, Connect Well Nepal supports:\n\n"
+          "• Online Chat — Opens 10 minutes before a confirmed visit\n"
+          "• In-Person Visits — For participating clinics\n\n"
+          "Live audio/video calling is paused until the free-tier verification gate is enabled.";
     }
 
     // Doctor verification
     if (isDoctor && (lowerQuery.contains('verif') || lowerQuery.contains('credential'))) {
-      return "✅ **Doctor Verification**\n\n"
-          "Your verification status appears on your dashboard:\n\n"
-          "• **Pending** - We're reviewing your credentials\n"
-          "• **Verified** - You can accept patient appointments\n\n"
-          "Verification typically takes 24-48 hours. Ensure your:\n"
-          "• License number is correct\n"
-          "• Qualifications are up to date\n"
-          "• Profile is complete\n\n"
-          "Questions about verification? Contact support@connectwell.np";
+      return "Clinician Verification\n\n"
+          "Your credentials are reviewed by an administrator in the separate Admin Console:\n\n"
+          "• Pending — Awaiting license review\n"
+          "• Verified — Eligible to accept patient requests\n\n"
+          "Questions about verification? Email connectwellnepal@gmail.com";
     }
 
     // Help/Support
     if (lowerQuery.contains('help') || lowerQuery.contains('support') || lowerQuery.contains('contact')) {
-      return "🆘 **Need More Help?**\n\n"
-          "I'm here to assist! You can also:\n\n"
-          "• **Email**: support@connectwell.np\n"
-          "• **Phone**: +977-1-XXXXXXX\n"
-          "• **FAQ**: Check Settings > Help & Support\n\n"
-          "Or ask me any specific question about using the app!";
+      return "Need More Help?\n\n"
+          "• Email: connectwellnepal@gmail.com\n"
+          "• Urgent mental health helpline (Nepal): 1166\n"
+          "• Ambulance: 102 · Police: 100 · Fire: 101";
     }
 
     // Greeting

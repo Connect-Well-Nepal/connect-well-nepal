@@ -20,15 +20,15 @@ class _Hours extends State<ScheduleManagementScreen> {
     'Saturday',
     'Sunday',
   ];
-  late final user = context.read<AppProvider>().currentUser!;
-  late final selected = {...?user.availableDays};
-  late String from = user.availableTimeStart ?? '09:00',
-      to = user.availableTimeEnd ?? '17:00';
+  late final user = context.read<AppProvider>().currentUser;
+  late final selected = {...?user?.availableDays};
+  late String from = user?.availableTimeStart ?? '09:00',
+      to = user?.availableTimeEnd ?? '17:00';
   late final fee = TextEditingController(
-    text: user.consultationFee?.toString() ?? '',
+    text: user?.consultationFee?.toString() ?? '',
   );
   bool saving = false;
-  bool quick = false;
+  late bool quick = user?.isAvailableNow ?? false;
   @override
   void dispose() {
     fee.dispose();
@@ -57,6 +57,8 @@ class _Hours extends State<ScheduleManagementScreen> {
   }
 
   Future<void> save() async {
+    final currentUser = user;
+    if (currentUser == null) return;
     final p = context.read<AppProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final cost = double.tryParse(fee.text);
@@ -74,7 +76,7 @@ class _Hours extends State<ScheduleManagementScreen> {
     }
     setState(() => saving = true);
     try {
-      await DatabaseService().updateUser(user.id, {
+      await DatabaseService().updateUser(currentUser.id, {
         'availableDays': selected.toList(),
         'isAvailableNow': quick,
         'availableSince': FieldValue.serverTimestamp(),
@@ -85,9 +87,11 @@ class _Hours extends State<ScheduleManagementScreen> {
       await p.refreshUser();
       if (mounted) Navigator.pop(context);
     } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Could not save clinic hours.')),
-      );
+      if (mounted) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Could not save clinic hours.')),
+        );
+      }
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -96,7 +100,9 @@ class _Hours extends State<ScheduleManagementScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Clinic hours')),
-    body: Center(
+    body: user == null
+        ? const Center(child: Text('Sign in to manage clinic hours.'))
+        : Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: ListView(

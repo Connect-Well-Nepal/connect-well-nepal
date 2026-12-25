@@ -42,7 +42,7 @@ jobs:
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
           flutter pub get --enforce-lockfile
           flutter analyze --no-pub
-          flutter test --no-pub test/pilot_intake_test.dart test/widget_test.dart test/clinic_home_screen_test.dart test/clinic_invite_test.dart test/call_sample_screen_test.dart
+          flutter test --no-pub test/pilot_intake_test.dart test/widget_test.dart test/clinic_home_screen_test.dart test/clinic_invite_test.dart test/call_sample_screen_test.dart test/admin_app_test.dart
           auth_only=true
           clinic_args=()
           if [ "$STAGING_VISITS_DISABLED" != true ] && [ -n "$STAGING_VISITS_URL" ]; then

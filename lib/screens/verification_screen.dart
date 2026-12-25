@@ -28,17 +28,22 @@ class _Verify extends State<VerificationScreen> {
     final auth = FirebaseAuth.instance;
     setState(() => busy = true);
     try {
+      final current = auth.currentUser;
+      if (current == null) {
+        message = 'Please sign in again to verify your email.';
+        return;
+      }
       if (resend) {
-        await auth.currentUser!.sendEmailVerification();
+        await current.sendEmailVerification();
         message = 'Link sent. Check your inbox.';
         return;
       }
-      await auth.currentUser!.reload();
+      await current.reload();
       if (auth.currentUser?.emailVerified != true) {
         message = 'Open the email link first, then try again.';
         return;
       }
-      await auth.currentUser!.getIdToken(true);
+      await auth.currentUser?.getIdToken(true);
       await p.refreshUser();
       if (p.currentUser == null) {
         message = 'Could not load your profile. Try again.';

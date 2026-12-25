@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:connect_well_nepal/utils/colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/article_service.dart';
 import '../widgets/article_card.dart';
@@ -35,6 +34,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
   Future<void> _loadBookmarks() async {
     final prefs = await SharedPreferences.getInstance();
     final bookmarks = prefs.getStringList('bookmarked_articles') ?? [];
+    if (!mounted) return;
     setState(() {
       _bookmarkedArticleIds.addAll(bookmarks);
     });
@@ -58,6 +58,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     // Get articles for this category
     final categoryArticles = _articleService.getArticlesByCategory(widget.category);
 
@@ -89,7 +90,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 hintText: 'Search in ${widget.category}...',
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
-                fillColor: AppColors.backgroundOffWhite,
+                fillColor: theme.colorScheme.surfaceContainer,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,
@@ -103,9 +104,9 @@ class _CategoryScreenState extends State<CategoryScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
               '${filteredArticles.length} article${filteredArticles.length != 1 ? 's' : ''} found',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                color: AppColors.textSecondary,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),

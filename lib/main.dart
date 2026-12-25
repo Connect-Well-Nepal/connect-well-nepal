@@ -112,7 +112,7 @@ class ConnectWellNepalApp extends StatelessWidget {
       return MaterialApp(
         title: 'ConnectWell Nepal | Early Access',
         debugShowCheckedModeBanner: false,
-        theme: _buildLightTheme(),
+        theme: buildLightTheme(),
         home: const DemoHome(),
       );
     }
@@ -135,10 +135,10 @@ class ConnectWellNepalApp extends StatelessWidget {
           themeMode: appProvider.themeMode,
 
           // Light Theme configuration using Material 3
-          theme: _buildLightTheme(),
+          theme: buildLightTheme(),
 
           // Dark Theme configuration
-          darkTheme: _buildDarkTheme(),
+          darkTheme: buildDarkTheme(),
 
           // Set SplashScreen as the home screen (will navigate to AuthScreen or MainScreen)
           home: const SplashScreen(),
@@ -148,7 +148,7 @@ class ConnectWellNepalApp extends StatelessWidget {
   }
 
   /// Build light theme
-  ThemeData _buildLightTheme() {
+  static ThemeData buildLightTheme() {
     return ThemeData(
       // Enable Material Design 3
       useMaterial3: true,
@@ -243,7 +243,7 @@ class ConnectWellNepalApp extends StatelessWidget {
   }
 
   /// Build dark theme
-  ThemeData _buildDarkTheme() {
+  static ThemeData buildDarkTheme() {
     const darkBackground = Color(0xFF0D1B2A);
     const darkSurface = Color(0xFF1B263B);
     const darkCard = Color(0xFF1E2A3A);

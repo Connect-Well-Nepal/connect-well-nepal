@@ -118,6 +118,28 @@ class DatabaseService {
     }
   }
 
+  /// Get all doctors and care providers (pending and verified) for the admin console.
+  /// Matches firestore.invite-preview.rules allow list for admin().
+  Future<List<UserModel>> getCliniciansForAdmin() async {
+    try {
+      final querySnapshot = await _usersCollection
+          .where('role', whereIn: ['doctor', 'careProvider'])
+          .get();
+
+      return querySnapshot.docs
+          .map(
+            (doc) => UserModel.fromMap({
+              ...doc.data() as Map<String, dynamic>,
+              'id': doc.id,
+            }),
+          )
+          .toList();
+    } catch (e) {
+      debugPrint('Error getting clinicians for admin: $e');
+      rethrow;
+    }
+  }
+
   /// Verify a doctor (admin action)
   Future<void> verifyDoctor(String doctorId) async {
     try {
