@@ -21,7 +21,9 @@ function ensureFirebase() {
       projectId: process.env.GOOGLE_CLOUD_PROJECT || "connect-well-nepal",
     });
   }
-  return { db: getFirestore(), auth: getAuth() };
+  const dbId = (process.env.FIRESTORE_DATABASE_ID || "").trim();
+  const db = dbId ? getFirestore(dbId) : getFirestore();
+  return { db, auth: getAuth() };
 }
 
 const CRISIS_RE =
@@ -141,12 +143,48 @@ function fallbackSathiReply(message, lang) {
         : "Public accounts and booking are currently invite-only while production rollout completes. See care.html for how online chat/video/voice and direct in-person requests work, or request access on contact.html.",
     };
   }
+  if (/sleep|insomnia|tired|rest|निद्रा|थकान/.test(q)) {
+    return {
+      urgent: false,
+      mode: "guide",
+      reply: ne
+        ? "राम्रो निद्राका लागि प्रत्येक दिन एउटै समयमा उठ्ने प्रयास गर्नुहोस्, सुत्नुअघि २०–३० मिनेट मोबाइल स्क्रिन टाढा राख्नुहोस् र साँझ चिया/कफी कम गर्नुहोस्। थप जानकारी resources.html को निद्रा मार्गदर्शिकामा छ।"
+        : "Try keeping a consistent wake-up time, putting screens away 20–30 minutes before bed, and easing off afternoon tea or coffee. Open our Sleep guide on resources.html for more steps.",
+    };
+  }
+  if (/heart|blood pressure|bp|food|diet|nutrition|water|मुटु|रक्तचाप|खाना|पोषण|पानी/.test(q)) {
+    return {
+      urgent: false,
+      mode: "guide",
+      reply: ne
+        ? "मुटुको स्वास्थ्य र विद्यार्थी बजेटमा सन्तुलित खाना (दाल, भात, तरकारी, साग, मौसमी फलफूल र पर्याप्त पानी) सम्बन्धी सरल मार्गदर्शिका resources.html मा उपलब्ध छ।"
+        : "Check resources.html for our Heart Health (everyday blood pressure) and Student Nutrition & Hydration guides using local staples like dal, bhat, tarkari, greens, and clean water.",
+    };
+  }
+  if (/privacy|safe|data|record|store|गोपनीयता|सुरक्षित|डेटा/.test(q)) {
+    return {
+      urgent: false,
+      mode: "guide",
+      reply: ne
+        ? "तपाईंको मुड चेक-इन, मार्गदर्शिका बुकमार्क, भाषा र थिम ब्राउजरभित्रै मात्र सुरक्षित रहन्छन्। कृपया सम्पर्क फारम वा इमेलमा कहिल्यै मेडिकल वा विद्यार्थी अभिलेख नपठाउनुहोस्।"
+        : "Your mood check-ins, guide bookmarks, language, and theme stay strictly in your browser. Please never include medical records or student names in inquiries or emails.",
+    };
+  }
+  if (/^(hi|hello|hey|namaste|नमस्ते|हेलो)/i.test(q)) {
+    return {
+      urgent: false,
+      mode: "guide",
+      reply: ne
+        ? "नमस्ते! आज म तपाईंलाई कसरी सहयोग गर्न सक्छु? श्वासप्रश्वास अभ्यास, निद्रा/तनाव मार्गदर्शिका, विद्यालय साझेदारी, सेवा प्रक्रिया वा आपतकालीन नम्बर (१०२/११६६) बारे सोध्न सक्नुहुन्छ।"
+        : "Namaste! How can I help you today? Ask about breathing & grounding exercises, sleep/stress/nutrition guides, school partnerships, care options, or Nepal emergency numbers (102/1166).",
+    };
+  }
   return {
     urgent: false,
-    mode: "fallback",
+    mode: "guide",
     reply: ne
-      ? "नमस्ते! म कनेक्टवेल साथी हुँ। मलाई श्वासप्रश्वास अभ्यास, स्वास्थ्य मार्गदर्शिका, विद्यालय साझेदारी, सेवा प्रक्रिया, वा आपतकालीन नम्बरहरू (१०२/११६६) बारे सोध्न सक्नुहुन्छ। पूर्ण लाइभ AI उत्तरको लागि सर्भरमा GEMINI_API_KEY सेट हुन बाँकी छ।"
-      : "Namaste! I'm ConnectWell Sathi. I can guide you to our breathing & grounding tools (resources.html), care options (care.html), school partnerships (partnerships.html), inquiry form (contact.html), or Nepal emergency numbers (102/1166). Live AI replies activate once GEMINI_API_KEY is attached on the server.",
+      ? "म कनेक्टवेल साथी हुँ (चिकित्सक होइन)। तपाईंलाई श्वासप्रश्वास अभ्यास, स्वास्थ्य मार्गदर्शिका (resources.html), सेवा प्रक्रिया (care.html), विद्यालय साझेदारी (partnerships.html), सम्पर्क फारम (contact.html) वा नेपालका आपतकालीन नम्बर (१०२/११६६) मा तुरुन्त पुर्‍याउन सक्छु।"
+      : "I'm ConnectWell Sathi (a navigation guide, not a clinician). I can point you to breathing & grounding tools (resources.html), care options (care.html), school partnerships (partnerships.html), the live inquiry form (contact.html), or Nepal emergency numbers (102/1166). Try asking about exam stress, sleep, nutrition, or partnerships!",
   };
 }
 
