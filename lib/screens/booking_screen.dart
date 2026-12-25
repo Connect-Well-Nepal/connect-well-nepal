@@ -233,13 +233,6 @@ class _BookingState extends State<BookingScreen> {
                 },
               ),
               const SizedBox(height: 18),
-              Text(
-                'Available time slots',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 10),
               FutureBuilder<Data>(
                 future: times,
                 builder: (context, s) {
@@ -279,13 +272,6 @@ class _BookingState extends State<BookingScreen> {
                 },
               ),
               const Divider(height: 40),
-              Text(
-                'How would you like to meet?',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 children: ['video', 'voice', 'chat']

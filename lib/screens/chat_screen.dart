@@ -13,7 +13,7 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatState extends State<ChatScreen> {
   final input = TextEditingController();
-  late final String? uid = FirebaseAuth.instance.currentUser?.uid;
+  final uid = FirebaseAuth.instance.currentUser!.uid;
   late final ref = Visits.appointments.doc(widget.id);
   late final status = ref.snapshots();
   late final messages = ref
@@ -25,9 +25,7 @@ class _ChatState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
-    timer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) setState(() {});
-    });
+    timer = Timer.periodic(const Duration(seconds: 5), (_) => setState(() {}));
   }
 
   @override
@@ -38,12 +36,11 @@ class _ChatState extends State<ChatScreen> {
   }
 
   Future<void> send() async {
-    final senderId = uid;
-    if (senderId == null || busy || input.text.trim().isEmpty) return;
+    if (busy || input.text.trim().isEmpty) return;
     setState(() => busy = true);
     try {
       await ref.collection('messages').add({
-        'senderId': senderId,
+        'senderId': uid,
         'sentAt': FieldValue.serverTimestamp(),
         'body': input.text.trim(),
       });
@@ -105,9 +102,7 @@ class _ChatState extends State<ChatScreen> {
                                 : null,
                             child: Padding(
                               padding: const EdgeInsets.all(14),
-                              child: SelectableText(
-                                (d['body'] ?? '').toString(),
-                              ),
+                              child: SelectableText(d['body']),
                             ),
                           ),
                         );

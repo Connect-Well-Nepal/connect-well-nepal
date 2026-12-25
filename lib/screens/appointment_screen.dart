@@ -27,9 +27,7 @@ class _AppointmentsState extends State<AppointmentsScreen> {
   @override
   void initState() {
     super.initState();
-    timer = Timer.periodic(const Duration(seconds: 10), (_) {
-      if (mounted) setState(() {});
-    });
+    timer = Timer.periodic(const Duration(seconds: 10), (_) => setState(() {}));
   }
 
   @override
@@ -204,17 +202,6 @@ class _VisitCardState extends State<VisitCard> {
         'appointmentId': widget.a['id'],
         if (rating != null) 'rating': rating,
       });
-      if (mounted) {
-        final msg = {
-          'confirm': 'Visit confirmed.',
-          'cancel': 'Visit cancelled.',
-          'complete': 'Visit marked complete.',
-          'rate': 'Thank you for your feedback.',
-        }[action];
-        if (msg != null) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-        }
-      }
     } on VisitFailure catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -229,101 +216,42 @@ class _VisitCardState extends State<VisitCard> {
   @override
   Widget build(BuildContext context) {
     final a = widget.a, doctor = widget.clinician, now = widget.now;
-    final colors = Theme.of(context).colorScheme;
     final start = a['startMs'] as int?;
-    final status = (a['status'] ?? 'pending').toString();
+    final status = a['status'];
     final active =
         start != null &&
         now < start + 1800000 &&
         ['pending', 'confirmed'].contains(status);
     final name = a[doctor ? 'patientName' : 'doctorName'] ?? 'Visit';
     final join = canJoin(a, now);
-    final displayStatus =
-        !active && ['pending', 'confirmed'].contains(status) && start != null
-        ? 'elapsed'
-        : status;
-    final statusColor = switch (displayStatus) {
-      'confirmed' => const Color(0xFF165D4B),
-      'completed' => colors.primary,
-      'cancelled' => const Color(0xFFAE173B),
-      'pending' => const Color(0xFF8A5A00),
-      _ => colors.onSurfaceVariant,
-    };
-    final modeLabel = switch (a['type']) {
-      'video' => 'Video call',
-      'voice' => 'Audio call',
-      'chat' => 'Online chat',
-      _ => (a['type'] ?? 'Visit').toString(),
-    };
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 14),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: colors.outlineVariant),
-      ),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    start == null
-                        ? 'Earlier booking · ${a["dateTime"] ?? a["appointmentTime"] ?? ""}'
-                        : '${day(start)}    ${clock(start)} – ${clock(start + 1800000)}',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    displayStatus[0].toUpperCase() + displayStatus.substring(1),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: statusColor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(name, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 2),
             Text(
-              modeLabel,
-              style: TextStyle(color: colors.onSurfaceVariant),
+              start == null
+                  ? 'Earlier booking · ${a["dateTime"] ?? a["appointmentTime"] ?? ""}'
+                  : '${day(start)}    ${clock(start)} – ${clock(start + 1800000)}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            Text(name, style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              '${a["type"]} · ${!active && ["pending", "confirmed"].contains(status) && start != null ? "elapsed" : status}',
             ),
             if (a['consultationFee'] is num)
-              Text(
-                'Fee · NPR ${a["consultationFee"]}',
-                style: TextStyle(color: colors.onSurfaceVariant),
-              ),
+              Text('Fee · NPR ${a["consultationFee"]}'),
             if ((a['symptoms'] ?? '').isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: Text(a['symptoms']),
               ),
             if (active && status == 'confirmed' && !join)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'Join opens 10 minutes before the visit.',
-                  style: TextStyle(color: colors.onSurfaceVariant),
-                ),
-              ),
-            const SizedBox(height: 10),
+              const Text('Join opens 10 minutes before the visit.'),
             if (busy)
               const LinearProgressIndicator()
             else

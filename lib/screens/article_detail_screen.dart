@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:connect_well_nepal/utils/colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/article_model.dart';
 
@@ -24,7 +25,6 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
   Future<void> _loadBookmarkStatus() async {
     final prefs = await SharedPreferences.getInstance();
     final bookmarks = prefs.getStringList('bookmarked_articles') ?? [];
-    if (!mounted) return;
     setState(() {
       _isBookmarked = bookmarks.contains(widget.article.id);
     });
@@ -49,15 +49,13 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Article'),
         actions: [
           IconButton(
             icon: Icon(_isBookmarked ? Icons.bookmark : Icons.bookmark_border),
-            tooltip: _isBookmarked ? 'Remove bookmark' : 'Save article',
-            color: _isBookmarked ? colors.primary : null,
+            color: _isBookmarked ? Colors.blue : null,
             onPressed: _toggleBookmark,
           ),
           IconButton(
@@ -87,125 +85,100 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Article Title
                   Text(
                     widget.article.title,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: colors.onSurface,
+                      color: AppColors.textPrimary,
                     ),
                   ),
 
                   const SizedBox(height: 12),
 
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  // Article Metadata
+                  Row(
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.person,
-                            size: 16,
-                            color: colors.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            widget.article.author,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
+                      const Icon(
+                        Icons.person,
+                        size: 16,
+                        color: AppColors.textSecondary,
                       ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.access_time,
-                            size: 16,
-                            color: colors.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            widget.article.readTime,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(width: 4),
+                      Text(
+                        widget.article.author,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      const Icon(
+                        Icons.access_time,
+                        size: 16,
+                        color: AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        widget.article.readTime,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
 
                   const SizedBox(height: 8),
 
+                  // Publish Date
                   Text(
                     'Published ${widget.article.publishDate.toString().split(' ')[0]}',
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 12,
-                      color: colors.onSurfaceVariant,
+                      color: AppColors.textSecondary,
                     ),
                   ),
 
                   const SizedBox(height: 24),
 
+                  // Article Content
                   Text(
                     widget.article.content,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 16,
                       height: 1.6,
-                      color: colors.onSurface,
+                      color: AppColors.textPrimary,
                     ),
                   ),
 
                   const SizedBox(height: 32),
 
+                  // Tags
                   if (widget.article.tags.isNotEmpty) ...[
-                    Text(
+                    const Text(
                       'Tags:',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: colors.primary,
+                        color: AppColors.primaryNavyBlue,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
-                      runSpacing: 6,
                       children: widget.article.tags
                           .map(
                             (tag) => Chip(
                               label: Text(tag),
-                              backgroundColor: colors.primaryContainer
-                                  .withValues(alpha: 0.6),
+                              backgroundColor: AppColors.primaryNavyBlue
+                                  .withValues(alpha: 0.1),
                             ),
                           )
                           .toList(),
                     ),
                   ],
-
-                  const SizedBox(height: 24),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainerHighest.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      'Educational note: This article provides general health information and does not replace professional medical advice. For urgent help in Nepal, call 102 (Ambulance) or 1166 (Mental health helpline).',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: colors.onSurfaceVariant,
-                        height: 1.45,
-                      ),
-                    ),
-                  ),
 
                   const SizedBox(height: 32),
                 ],

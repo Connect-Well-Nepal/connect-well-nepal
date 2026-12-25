@@ -211,7 +211,7 @@ class AppProvider extends ChangeNotifier {
         name: _pendingName!,
         email: _pendingEmail!,
         role: role,
-        photoUrl: _authService.currentUser?.photoURL,
+        photoUrl: null, // Will be set from Firebase user
         phone: phone,
         specialty: specialty,
         licenseNumber: licenseNumber,

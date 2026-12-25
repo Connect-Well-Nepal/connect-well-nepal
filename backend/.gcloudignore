@@ -1,7 +1,0 @@
-.git
-.env*
-*.test.js
-node_modules/.cache
-.cache
-coverage
-*.log

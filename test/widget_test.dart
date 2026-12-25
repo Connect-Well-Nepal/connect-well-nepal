@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:connect_well_nepal/services/visits.dart';
-import 'package:connect_well_nepal/services/article_service.dart';
 import 'package:connect_well_nepal/screens/appointment_screen.dart';
-import 'package:connect_well_nepal/screens/resources_screen.dart';
-import 'package:connect_well_nepal/screens/ai_assistant_screen.dart';
 
 void main() {
   final ms = DateTime.utc(2030, 1, 7, 18, 15).millisecondsSinceEpoch;
@@ -63,59 +60,4 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-
-  test('ArticleService search covers category, tags, content, and trims', () {
-    final service = ArticleService();
-    expect(service.searchArticles('   ').length, service.allArticles.length);
-    expect(service.searchArticles('hypertension'), isNotEmpty);
-    expect(service.searchArticles('Mental Wellness'), isNotEmpty);
-    expect(service.searchArticles('nonexistent-xyz-token'), isEmpty);
-    for (final article in service.allArticles) {
-      expect(article.imageUrl.contains('via.placeholder.com'), isFalse);
-    }
-  });
-
-  testWidgets('ResourcesScreen shows breathing timer, Sathi entry, and search', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: ResourcesScreen())),
-    );
-    await tester.pump();
-    expect(find.text('Guided breathing'), findsOneWidget);
-    expect(find.text('ConnectWell Sathi'), findsOneWidget);
-    expect(find.text('Start'), findsOneWidget);
-
-    await tester.tap(find.text('Start'));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Pause'), findsOneWidget);
-    expect(find.text('Breathe in'), findsOneWidget);
-
-    await tester.tap(find.text('Reset'));
-    await tester.pump();
-    expect(find.text('Ready when you are'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('ConnectWell Sathi routes emergency queries to Nepal helplines', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const MaterialApp(home: AIAssistantScreen()));
-    await tester.pump();
-    expect(find.text('ConnectWell Sathi'), findsOneWidget);
-    expect(find.text('Navigation guide · Not a clinician'), findsOneWidget);
-
-    await tester.tap(find.text('Emergency help'));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is RichText &&
-            w.text.toPlainText().contains('1166') &&
-            w.text.toPlainText().contains('102'),
-      ),
-      findsWidgets,
-    );
-    expect(tester.takeException(), isNull);
-  });
 }

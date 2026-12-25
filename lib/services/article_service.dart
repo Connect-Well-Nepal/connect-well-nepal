@@ -43,7 +43,7 @@ Regular monitoring and lifestyle changes can help control high blood pressure an
       readTime: '5 min read',
       author: 'Dr. Sarah Johnson',
       publishDate: DateTime(2024, 1, 1),
-      imageUrl: '',
+      imageUrl: 'https://via.placeholder.com/400x200?text=Heart+Health', // Placeholder - add actual image to assets/images/
       tags: ['blood pressure', 'hypertension', 'cardiovascular', 'prevention'],
     ),
 
@@ -95,7 +95,7 @@ The DASH diet is flexible and can be adapted to different cultures and preferenc
       readTime: '6 min read',
       author: 'Dr. Michael Chen',
       publishDate: DateTime(2024, 1, 2),
-      imageUrl: '',
+      imageUrl: 'https://via.placeholder.com/400x200?text=DASH+Diet', // Placeholder - add actual image to assets/images/
       tags: ['diet', 'nutrition', 'DASH', 'heart healthy', 'blood pressure'],
     ),
 
@@ -164,7 +164,7 @@ Remember, stress is manageable. Small changes in daily habits can make a signifi
       readTime: '7 min read',
       author: 'Dr. Priya Sharma',
       publishDate: DateTime(2024, 1, 3),
-      imageUrl: '',
+      imageUrl: 'https://via.placeholder.com/400x200?text=Stress+Management', // Placeholder - add actual image to assets/images/
       tags: ['stress', 'mental health', 'wellness', 'coping', 'relaxation'],
     ),
 
@@ -239,7 +239,7 @@ Mindfulness is a skill that improves with practice. Even a few minutes a day can
       readTime: '6 min read',
       author: 'Dr. David Kim',
       publishDate: DateTime(2024, 1, 4),
-      imageUrl: '',
+      imageUrl: 'https://via.placeholder.com/400x200?text=Mindfulness', // Placeholder - add actual image to assets/images/
       tags: ['meditation', 'mindfulness', 'mental health', 'stress relief', 'wellness'],
     ),
 
@@ -309,7 +309,7 @@ Remember, nutrition is highly individual. What works for one person may not work
       readTime: '8 min read',
       author: 'Dr. Lisa Rodriguez',
       publishDate: DateTime(2024, 1, 5),
-      imageUrl: '',
+      imageUrl: 'https://via.placeholder.com/400x200?text=Balanced+Nutrition', // Placeholder - add actual image to assets/images/
       tags: ['nutrition', 'diet', 'healthy eating', 'balanced diet', 'nutrients'],
     ),
 
@@ -396,7 +396,7 @@ Remember, any movement is better than no movement. Start where you are, be patie
       readTime: '7 min read',
       author: 'Coach James Wilson',
       publishDate: DateTime(2024, 1, 6),
-      imageUrl: '',
+      imageUrl: 'https://via.placeholder.com/400x200?text=Exercise+Routine', // Placeholder - add actual image to assets/images/
       tags: ['exercise', 'fitness', 'workout', 'beginner', 'health'],
     ),
 
@@ -470,7 +470,7 @@ Vaccination is a personal and community health responsibility. Staying informed 
       readTime: '9 min read',
       author: 'Dr. Amanda Foster',
       publishDate: DateTime(2024, 1, 7),
-      imageUrl: '',
+      imageUrl: 'https://via.placeholder.com/400x200?text=Vaccine+Safety', // Placeholder - add actual image to assets/images/
       tags: ['vaccines', 'immunization', 'safety', 'health', 'prevention'],
     ),
 
@@ -568,7 +568,7 @@ COVID-19 prevention requires ongoing vigilance. Stay informed through reliable s
       readTime: '8 min read',
       author: 'Dr. Robert Lee',
       publishDate: DateTime(2024, 1, 8),
-      imageUrl: '',
+      imageUrl: 'https://via.placeholder.com/400x200?text=COVID+Prevention', // Placeholder - add actual image to assets/images/
       tags: ['COVID-19', 'prevention', 'safety', 'health', 'pandemic'],
     ),
   ];
@@ -578,16 +578,11 @@ COVID-19 prevention requires ongoing vigilance. Stay informed through reliable s
   }
 
   List<Article> searchArticles(String query) {
-    final lowerQuery = query.trim().toLowerCase();
-    if (lowerQuery.isEmpty) return _articles;
-    return _articles
-        .where(
-          (article) =>
-              article.title.toLowerCase().contains(lowerQuery) ||
-              article.category.toLowerCase().contains(lowerQuery) ||
-              article.content.toLowerCase().contains(lowerQuery) ||
-              article.tags.any((tag) => tag.toLowerCase().contains(lowerQuery)),
-        )
-        .toList();
+    final lowerQuery = query.toLowerCase();
+    return _articles.where((article) =>
+      article.title.toLowerCase().contains(lowerQuery) ||
+      article.content.toLowerCase().contains(lowerQuery) ||
+      article.tags.any((tag) => tag.toLowerCase().contains(lowerQuery))
+    ).toList();
   }
 }

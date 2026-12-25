@@ -20,15 +20,15 @@ class _Hours extends State<ScheduleManagementScreen> {
     'Saturday',
     'Sunday',
   ];
-  late final user = context.read<AppProvider>().currentUser;
-  late final selected = {...?user?.availableDays};
-  late String from = user?.availableTimeStart ?? '09:00',
-      to = user?.availableTimeEnd ?? '17:00';
+  late final user = context.read<AppProvider>().currentUser!;
+  late final selected = {...?user.availableDays};
+  late String from = user.availableTimeStart ?? '09:00',
+      to = user.availableTimeEnd ?? '17:00';
   late final fee = TextEditingController(
-    text: user?.consultationFee?.toString() ?? '',
+    text: user.consultationFee?.toString() ?? '',
   );
   bool saving = false;
-  late bool quick = user?.isAvailableNow ?? false;
+  bool quick = false;
   @override
   void dispose() {
     fee.dispose();
@@ -57,8 +57,6 @@ class _Hours extends State<ScheduleManagementScreen> {
   }
 
   Future<void> save() async {
-    final currentUser = user;
-    if (currentUser == null) return;
     final p = context.read<AppProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final cost = double.tryParse(fee.text);
@@ -76,7 +74,7 @@ class _Hours extends State<ScheduleManagementScreen> {
     }
     setState(() => saving = true);
     try {
-      await DatabaseService().updateUser(currentUser.id, {
+      await DatabaseService().updateUser(user.id, {
         'availableDays': selected.toList(),
         'isAvailableNow': quick,
         'availableSince': FieldValue.serverTimestamp(),
@@ -85,12 +83,7 @@ class _Hours extends State<ScheduleManagementScreen> {
         'consultationFee': cost,
       });
       await p.refreshUser();
-      if (mounted) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Clinic hours saved.')),
-        );
-        Navigator.pop(context);
-      }
+      if (mounted) Navigator.pop(context);
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Could not save clinic hours.')),
