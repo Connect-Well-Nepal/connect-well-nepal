@@ -283,6 +283,29 @@ function sendJson(res, status, payload, origin) {
   res.end(JSON.stringify(payload));
 }
 
+function isAdminUser(decoded) {
+  if (!decoded) return false;
+  if (decoded.admin === true) return true;
+  const allowlist = new Set(
+    (process.env.ADMIN_EMAILS || "sachinshrestha2635@gmail.com")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  return (
+    decoded.email_verified === true &&
+    typeof decoded.email === "string" &&
+    allowlist.has(decoded.email.toLowerCase())
+  );
+}
+
+function serializeTimestamp(ts) {
+  if (!ts) return null;
+  if (typeof ts.toDate === "function") return ts.toDate().toISOString();
+  if (typeof ts === "string") return ts;
+  return null;
+}
+
 function createServer(deps = {}) {
   return http.createServer(async (req, res) => {
     const origin = req.headers.origin || "";
@@ -294,7 +317,7 @@ function createServer(deps = {}) {
 
     if (req.method === "OPTIONS") {
       const headers = {
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type, Authorization",
         "Access-Control-Max-Age": "3600",
       };
@@ -405,27 +428,100 @@ function createServer(deps = {}) {
       }
     }
 
+    if (req.method === "GET" && url.pathname === "/api/me") {
+      try {
+        const bearer = (req.headers.authorization || "").replace(/^Bearer /, "");
+        if (!bearer) return sendJson(res, 401, { error: "Sign in required." }, origin);
+        const verify = deps.verifyToken || ((t) => ensureFirebase().auth.verifyIdToken(t, true));
+        const decoded = await verify(bearer);
+        return sendJson(
+          res,
+          200,
+          {
+            uid: decoded.uid,
+            email: decoded.email || "",
+            name: decoded.name || "",
+            isAdmin: isAdminUser(decoded),
+          },
+          origin,
+        );
+      } catch {
+        return sendJson(res, 401, { error: "Authentication failed." }, origin);
+      }
+    }
+
     if (req.method === "GET" && url.pathname === "/api/admin/inquiries") {
       try {
         const bearer = (req.headers.authorization || "").replace(/^Bearer /, "");
         if (!bearer) {
           return sendJson(res, 401, { error: "Sign in required." }, origin);
         }
-        const { db, auth } = ensureFirebase();
-        const decoded = await auth.verifyIdToken(bearer, true);
-        if (decoded.admin !== true) {
+        const verify = deps.verifyToken || ((t) => ensureFirebase().auth.verifyIdToken(t, true));
+        const decoded = await verify(bearer);
+        if (!isAdminUser(decoded)) {
           return sendJson(res, 403, { error: "Admin access required." }, origin);
         }
-        const snap = await db
-          .collection("inquiries")
-          .orderBy("createdAt", "desc")
-          .limit(100)
-          .get();
-        const items = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+        const listInquiries =
+          deps.listInquiries ||
+          (async () => {
+            const { db } = ensureFirebase();
+            const snap = await db
+              .collection("inquiries")
+              .orderBy("createdAt", "desc")
+              .limit(100)
+              .get();
+            return snap.docs.map((doc) => {
+              const d = doc.data();
+              return {
+                id: doc.id,
+                ...d,
+                createdAt: serializeTimestamp(d.createdAt),
+                updatedAt: serializeTimestamp(d.updatedAt),
+              };
+            });
+          });
+        const items = await listInquiries();
         return sendJson(res, 200, { inquiries: items }, origin);
       } catch (err) {
         console.error("Admin inquiry read failed:", err?.message || err);
         return sendJson(res, 401, { error: "Authentication failed." }, origin);
+      }
+    }
+
+    const patchMatch = url.pathname.match(/^\/api\/admin\/inquiries\/([a-zA-Z0-9_-]{1,128})$/);
+    if (req.method === "PATCH" && patchMatch) {
+      try {
+        const bearer = (req.headers.authorization || "").replace(/^Bearer /, "");
+        if (!bearer) return sendJson(res, 401, { error: "Sign in required." }, origin);
+        const verify = deps.verifyToken || ((t) => ensureFirebase().auth.verifyIdToken(t, true));
+        const decoded = await verify(bearer);
+        if (!isAdminUser(decoded)) {
+          return sendJson(res, 403, { error: "Admin access required." }, origin);
+        }
+        const body = await readJson(req);
+        const status = String(body?.status || "").trim();
+        if (!["new", "reviewed", "archived"].includes(status)) {
+          return sendJson(res, 400, { error: "Invalid status." }, origin);
+        }
+        const docId = patchMatch[1];
+        const updateInquiry =
+          deps.updateInquiry ||
+          (async (id, nextStatus) => {
+            const { db } = ensureFirebase();
+            await db.collection("inquiries").doc(id).update({
+              status: nextStatus,
+              updatedAt: FieldValue.serverTimestamp(),
+              updatedBy: decoded.email || decoded.uid,
+            });
+          });
+        await updateInquiry(docId, status);
+        return sendJson(res, 200, { ok: true, id: docId, status }, origin);
+      } catch (err) {
+        if (err?.status === 400 || err?.status === 413) {
+          return sendJson(res, err.status, { error: err.message }, origin);
+        }
+        console.error("Admin inquiry update failed:", err?.message || err);
+        return sendJson(res, 500, { error: "Could not update inquiry." }, origin);
       }
     }
 
