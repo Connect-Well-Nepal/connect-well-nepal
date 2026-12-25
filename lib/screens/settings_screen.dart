@@ -24,9 +24,11 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late final admin = FirebaseAuth.instance.currentUser!.getIdTokenResult().then(
-    (token) => token.claims?['admin'] == true,
-  );
+  late final Future<bool> admin =
+      FirebaseAuth.instance.currentUser
+          ?.getIdTokenResult()
+          .then((token) => token.claims?['admin'] == true) ??
+      Future.value(false);
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -167,7 +169,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 8),
               Center(
                 child: Text(
-                  '© 2025 Connect Well Nepal',
+                  '© 2026 Connect Well Nepal',
                   style: TextStyle(
                     color: isDark ? Colors.white38 : AppColors.textSecondary,
                     fontSize: 12,

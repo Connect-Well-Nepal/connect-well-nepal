@@ -11,6 +11,7 @@ import 'booking_screen.dart';
 import 'resources_screen.dart';
 import 'profile_screen.dart';
 import 'all_healthcare_screen.dart';
+import 'ai_assistant_screen.dart';
 import 'auth_screen.dart';
 import 'verification_screen.dart';
 import 'doctor_registration_screen.dart';
@@ -105,7 +106,8 @@ class _MainState extends State<MainScreen> {
       (Icons.menu_book_outlined, 'Library'),
       if (!user.isGuest) (Icons.person_outline, 'Profile'),
     ];
-    void select(int i) => setState(() => index = i);
+    final safeIndex = index.clamp(0, pages.length - 1);
+    void select(int i) => setState(() => index = i.clamp(0, pages.length - 1));
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -114,6 +116,14 @@ class _MainState extends State<MainScreen> {
         ),
         centerTitle: false,
         actions: [
+          IconButton(
+            tooltip: 'ConnectWell Sathi guide',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AIAssistantScreen()),
+            ),
+            icon: const Icon(Icons.auto_awesome_outlined),
+          ),
           IconButton(
             tooltip: 'Nearby facilities',
             onPressed: () => Navigator.push(
@@ -124,7 +134,7 @@ class _MainState extends State<MainScreen> {
             ),
             icon: const Icon(Icons.location_on_outlined),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
         ],
       ),
       body: Row(
@@ -132,7 +142,7 @@ class _MainState extends State<MainScreen> {
           if (wide)
             NavigationRail(
               extended: true,
-              selectedIndex: index,
+              selectedIndex: safeIndex,
               onDestinationSelected: select,
               destinations: [
                 for (final t in tabs)
@@ -146,7 +156,7 @@ class _MainState extends State<MainScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 880),
-                child: pages[index],
+                child: pages[safeIndex],
               ),
             ),
           ),
@@ -155,7 +165,7 @@ class _MainState extends State<MainScreen> {
       bottomNavigationBar: wide
           ? null
           : NavigationBar(
-              selectedIndex: index,
+              selectedIndex: safeIndex,
               onDestinationSelected: select,
               destinations: [
                 for (final t in tabs)
