@@ -26,12 +26,17 @@ class _Verify extends State<VerificationScreen> {
     final auth = FirebaseAuth.instance;
     setState(() => busy = true);
     try {
+      final user = auth.currentUser;
+      if (user == null) {
+        message = 'Your session ended. Please sign in again.';
+        return;
+      }
       if (resend) {
-        await auth.currentUser!.sendEmailVerification();
+        await user.sendEmailVerification();
         message = 'Link sent. Check your inbox.';
         return;
       }
-      await auth.currentUser!.reload();
+      await user.reload();
       if (auth.currentUser?.emailVerified != true) {
         message = 'Open the email link first, then try again.';
         return;

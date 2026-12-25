@@ -1,0 +1,17 @@
+{
+  "name": "cwn-api",
+  "version": "1.0.0",
+  "description": "Connect Well Nepal Cloud Run backend for contact inquiries and ConnectWell Sathi AI guide",
+  "main": "server.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test server.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.10.0"
+  }
+}
