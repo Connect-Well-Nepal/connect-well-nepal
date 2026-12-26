@@ -1,5 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/visits.dart' show clinicPreview;
 import 'package:provider/provider.dart';
 import 'package:connect_well_nepal/providers/app_provider.dart';
@@ -676,6 +678,23 @@ class _AuthScreenState extends State<AuthScreen>
 
                   // Logo and App Name
                   _buildHeader(),
+                  if (clinicPreview && kIsWeb)
+                    TextButton.icon(
+                      onPressed: () async {
+                        final opened = await launchUrl(
+                          Uri.base.resolve('/welcome/'),
+                          webOnlyWindowName: '_self',
+                        );
+                        if (!opened && mounted) {
+                          _showErrorSnackBar('Could not open the website.');
+                        }
+                      },
+                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      label: const Text(
+                        'Back to website',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ),
 
                   SizedBox(height: _isLogin ? 30 : 16),
 

@@ -63,6 +63,16 @@ class _SplashScreenState extends State<SplashScreen>
 
   /// Navigate to appropriate screen after delay
   Future<void> _navigateToNextScreen() async {
+    // Firebase Auth restores the browser session asynchronously. Wait for its
+    // initial state before deciding whether to show sign-in or the dashboard.
+    try {
+      await FirebaseAuth.instance.authStateChanges().first.timeout(
+        const Duration(seconds: 12),
+      );
+    } catch (_) {
+      // If restoration fails, the sign-in form remains available.
+    }
+    if (!mounted) return;
     await context.read<AppProvider>().refreshUser();
     if (mounted) {
       final appProvider = context.read<AppProvider>();

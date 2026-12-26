@@ -63,6 +63,18 @@ jobs:
             --dart-define=FIREBASE_BUCKET=connect-well-nepal-staging.firebasestorage.app \
             --dart-define=FIREBASE_API_KEY=AIzaSyBeaeH5rUX2lJ_6SJ7arhg6QRD36iCyPQo
           grep -Fq 'connect-well-nepal-staging.firebaseapp.com' build/web/main.dart.js
+      - name: Check out reviewed landing-page revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Connect-Well-Nepal/CWN-Landing-Page
+          ref: bc60cad12d9b9dce4ac3ce0263bf94b0049f465f
+          path: staging-landing-source
+          persist-credentials: false
+      - name: Package landing and verify real app entry
+        run: |
+          test "$(git -C staging-landing-source rev-parse HEAD)" = bc60cad12d9b9dce4ac3ce0263bf94b0049f465f
+          python3 tool/package_staging_landing.py staging-landing-source build/web
+          python3 tool/test_staging_landing.py build/web
       - name: Retain the staging web build for a separate deployment
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -134,7 +146,7 @@ jobs:
           retention-days: 4
 
   deploy-staging:
-    if: github.ref == 'refs/heads/pilot/original-clinic' && (vars.CWN_STAGING_HOSTING_ENABLED == 'true' || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy invite-only web app to Firebase staging'))
+    if: github.ref == 'refs/heads/pilot/original-clinic' && (vars.CWN_STAGING_HOSTING_ENABLED == 'true' || (github.event_name == 'push' && (github.event.head_commit.message == 'Deploy invite-only web app to Firebase staging' || github.event.head_commit.message == 'Connect landing to Flutter staging')))
     needs: [verify, android]
     runs-on: ubuntu-latest
     environment: cwn-staging-hosting
@@ -157,6 +169,9 @@ jobs:
         working-directory: release
         run: |
           test -f web/index.html
+          test -f web/welcome/index.html
+          test ! -f web/welcome/login.html
+          grep -Fq 'data-app-entry href="/?from=welcome"' web/welcome/index.html
           grep -Fq 'connect-well-nepal-staging.firebaseapp.com' web/main.dart.js
           if grep -Fq 'connect-well-nepal.firebaseapp.com' web/main.dart.js; then
             echo 'Production origin in staging bundle. Refusing deployment.' >&2
@@ -167,6 +182,7 @@ jobs:
             "hosting": {
               "site":"connect-well-nepal-staging",
               "public":"web",
+              "redirects":[{"source":"/welcome/login.html","destination":"/?from=welcome","type":302}],
               "rewrites":[{"source":"**","destination":"/index.html"}],
               "headers":[{"source":"**","headers":[
                 {"key":"X-Robots-Tag","value":"noindex, nofollow"},
@@ -189,3 +205,7 @@ jobs:
           npx --yes firebase-tools@15.32.1 deploy --project connect-well-nepal-staging --config firebase.json --only hosting --non-interactive
           curl --fail --retry 4 --retry-all-errors --silent --show-error https://connect-well-nepal-staging.web.app/main.dart.js -o /tmp/cwn-staging-release.js
           grep -Fq 'connect-well-nepal-staging.firebaseapp.com' /tmp/cwn-staging-release.js
+          curl --fail --retry 4 --retry-all-errors --silent --show-error https://connect-well-nepal-staging.web.app/welcome/index.html -o /tmp/cwn-staging-landing.html
+          grep -Fq 'data-app-entry href="/?from=welcome"' /tmp/cwn-staging-landing.html
+          curl --fail --retry 4 --retry-all-errors --silent --show-error 'https://connect-well-nepal-staging.web.app/?from=welcome' -o /tmp/cwn-staging-entry.html
+          grep -Fq 'flutter_bootstrap.js' /tmp/cwn-staging-entry.html
